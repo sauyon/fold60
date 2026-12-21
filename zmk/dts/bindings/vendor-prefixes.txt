@@ -1,0 +1,2 @@
+# Device tree binding vendor prefix registry for fold60
+fold60	fold60 contributors

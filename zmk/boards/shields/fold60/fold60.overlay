@@ -1,0 +1,103 @@
+/*
+ * Copyright (c) 2026 fold60 contributors
+ * SPDX-License-Identifier: MIT
+ *
+ * fold60 — E73-2G4M08S1C direct 10x7 diode matrix across the hinge + Hall fold sensor
+ *   - Left rows LR0..LR4:  P1.11, P1.10, P0.03, P0.28, P1.13                  [ACTIVE_LOW outputs]
+ *   - Right rows RR0..RR4: P1.09, P0.20, P0.13, P1.00, P1.02 (over the FFC)    [ACTIVE_LOW outputs]
+ *   - Shared cols C0..C6 (LC0..LC6 = right RC0..RC6 over the FFC):
+ *       P0.29, P0.31, P0.30, P0.26, P0.06, P0.08, P0.04                        [ACTIVE_LOW | PULL_UP]
+ *       (31 right keys + 4 aux buttons SW_AUX1..4 on RR0..RR3 x RC6)
+ *   - Hall Fold Sensor (U_HALL1 = TI DRV5032FADBZR CMOS Push-Pull, 1.6 uA @ 20 Hz) on P0.24 (E73 Pin 35):
+ *       LOW when folded -> kscan_hall key taps &soft_off (fold60.keymap);
+ *       HIGH when unfolded -> fold60,hall-soft-off-waker wakes from soft-off.
+ *   - Cross-hinge 14-pin 0.5 mm Type-A FFC (JUSHUO AFC07-S14FCC-00): GND, 7 cols, 5 right rows, GND.
+ *     An unplugged FFC just leaves the right rows unconnected (no keys), so no left-only build is needed.
+ */
+
+#include "fold60.dtsi"
+
+/ {
+    chosen {
+        zmk,kscan = &kscan0;
+        zmk,physical-layout = &physical_layout0;
+    };
+
+    kscan0: kscan_composite {
+        compatible = "zmk,kscan-composite";
+        rows = <11>;
+        columns = <7>;
+        wakeup-source;
+
+        matrix {
+            kscan = <&kscan_matrix>;
+            row-offset = <0>;
+            col-offset = <0>;
+        };
+
+        hall {
+            kscan = <&kscan_hall>;
+            row-offset = <10>;
+            col-offset = <0>;
+        };
+    };
+
+    /* Both halves: one 10x7 diode matrix on the E73 (rows 0-4 left, 5-9 right; 31 + 35 slots used) */
+    kscan_matrix: kscan_matrix {
+        compatible = "zmk,kscan-gpio-matrix";
+        diode-direction = "row2col";
+        wakeup-source;
+        debounce-press-ms = <1>;
+        debounce-release-ms = <5>;
+
+        /* LR0..LR4 (left), RR0..RR4 (right, over the FFC): driven LOW when active (diode cathode -> row) */
+        row-gpios
+            = <&gpio1 11 GPIO_ACTIVE_LOW>   /* LR0 (E73 Pin 1) */
+            , <&gpio1 10 GPIO_ACTIVE_LOW>   /* LR1 (E73 Pin 2) */
+            , <&gpio0  3 GPIO_ACTIVE_LOW>   /* LR2 (E73 Pin 3) */
+            , <&gpio0 28 GPIO_ACTIVE_LOW>   /* LR3 (E73 Pin 4) */
+            , <&gpio1 13 GPIO_ACTIVE_LOW>   /* LR4 (E73 Pin 6) */
+            , <&gpio1  9 GPIO_ACTIVE_LOW>   /* RR0 (E73 Pin 17) */
+            , <&gpio0 20 GPIO_ACTIVE_LOW>   /* RR1 (E73 Pin 32) */
+            , <&gpio0 13 GPIO_ACTIVE_LOW>   /* RR2 (E73 Pin 33) */
+            , <&gpio1  0 GPIO_ACTIVE_LOW>   /* RR3 (E73 Pin 36) */
+            , <&gpio1  2 GPIO_ACTIVE_LOW>   /* RR4 (E73 Pin 38) */
+            ;
+
+        /* LC0..LC6 (= right RC0..RC6): pulled HIGH internally, read LOW on key press (col -> switch -> diode -> row) */
+        col-gpios
+            = <&gpio0 29 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>  /* LC0 (E73 Pin 8)  */
+            , <&gpio0 31 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>  /* LC1 (E73 Pin 9)  */
+            , <&gpio0 30 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>  /* LC2 (E73 Pin 10) */
+            , <&gpio0 26 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>  /* LC3 (E73 Pin 12) */
+            , <&gpio0  6 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>  /* LC4 (E73 Pin 14) */
+            , <&gpio0  8 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>  /* LC5 (E73 Pin 16) */
+            , <&gpio0  4 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>  /* LC6 (E73 Pin 18) */
+            ;
+    };
+
+    /* Hall fold sensor (U_HALL1 DRV5032FADBZR push-pull on P0.24, no pull-up): LOW when folded.
+     * wakeup-source lets folding an idle-sleeping board wake it so the keymap can enter &soft_off. */
+    kscan_hall: kscan_hall {
+        compatible = "zmk,kscan-gpio-direct";
+        input-gpios = <&gpio0 24 GPIO_ACTIVE_LOW>;
+        wakeup-source;
+        debounce-scan-period-ms = <20>; /* DRV5032FA samples at 20 Hz */
+        debounce-press-ms = <600>;
+        debounce-release-ms = <5>;
+    };
+
+    /* Unfold wakes from soft-off: same pin, active HIGH. Shield-local waker masks GPIOTE
+     * before arming SENSE and reboots if the lid is already open (hall_soft_off_waker.c). */
+    hall_wakeup_trigger: hall_wakeup_trigger {
+        compatible = "fold60,hall-soft-off-waker";
+        gpios = <&gpio0 24 GPIO_ACTIVE_HIGH>;
+        wakeup-source;
+    };
+
+    /* Hall-only soft-off wake so key squeezes in a bag do not wake the folded board. */
+    soft_off_wakers {
+        compatible = "zmk,soft-off-wakeup-sources";
+        wakeup-sources = <&hall_wakeup_trigger>;
+    };
+};

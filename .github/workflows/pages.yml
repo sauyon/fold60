@@ -1,0 +1,66 @@
+name: Deploy GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "tools/**"
+      - "stls/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Stage static preview
+        run: |
+          rm -rf _site
+          mkdir -p _site
+          cp -R tools _site/tools
+          cp -R stls _site/stls
+          touch _site/.nojekyll
+          cat <<'EOF' > _site/index.html
+          <!DOCTYPE html>
+          <html lang="en">
+          <head>
+          <meta charset="UTF-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1.0">
+          <title>fold60 — 3D Folding Preview</title>
+          <meta http-equiv="refresh" content="0; url=tools/preview-3d.html">
+          <script>window.location.replace("tools/preview-3d.html" + window.location.hash);</script>
+          </head>
+          <body style="background:#0c0f14;color:#eef2f8;font-family:-apple-system,sans-serif;padding:24px;">
+            Redirecting to <a href="tools/preview-3d.html" style="color:#4ea1ff;">fold60 3D Folding Preview</a>
+            (or open the <a href="tools/ipad-tester.html" style="color:#4ea1ff;">1:1 touch tester</a>).
+          </body>
+          </html>
+          EOF
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

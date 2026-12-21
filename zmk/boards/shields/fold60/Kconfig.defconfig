@@ -1,0 +1,6 @@
+if SHIELD_FOLD60
+
+config ZMK_KEYBOARD_NAME
+    default "fold60"
+
+endif

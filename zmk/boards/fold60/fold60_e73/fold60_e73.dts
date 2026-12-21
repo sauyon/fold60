@@ -1,0 +1,95 @@
+/*
+ * Copyright (c) 2026 fold60 contributors
+ * SPDX-License-Identifier: MIT
+ *
+ * Board DTS for fold60_e73 (Ebyte E73-2G4M08S1C / nRF52840 QIAA)
+ *   - Power: Normal Voltage mode (VDD = VDDH = 3.3V from XC6206P332MR-G 1.0 uA LDO; REG1 kept in safe default
+ *     LDO mode because Ebyte's public datasheet does not confirm internal REG1 10uH+15nH DC/DC inductors under the can)
+ *   - Clock: External 32.768 kHz crystal (Q13FC13500004 C32346 + 2x 18pF C1647) on P0.00 (XL1) / P0.01 (XL2)
+ *   - USB-C: Native USB 2.0 (VBUS + D-/D+ via USBLC6-2SC6 ESD)
+ *   - Battery Sense: 1 MOhm / 1 MOhm divider + 0.1 uF filter on P0.02 (AIN0)
+ *   - Bootloader: Adafruit nRF52 S140 v6.1.1 UF2 flash partition layout (code @ 0x26000)
+ *     IMPORTANT: Flash ONLY nice_nano_bootloader-0.9.2_s140_6.1.1.hex (S140 v6.1.1 = 0x26000)!
+ */
+
+/dts-v1/;
+#include <nordic/nrf52840_qiaa.dtsi>
+#include <common/nordic/nrf52840_uf2_boot_mode.dtsi>
+
+/ {
+    model = "fold60 E73-2G4M08S1C";
+    compatible = "fold60,e73";
+
+    chosen {
+        zephyr,code-partition = &code_partition;
+        zephyr,sram = &sram0;
+        zephyr,flash = &flash0;
+        zmk,battery = &vbatt;
+    };
+
+    zephyr,user {
+        /* E73 pin 15 -> Q_CHG1 gate (R_CHGEN1 pulls it up to VCC33): high = charging, low = charger off */
+        chg-en-gpios = <&gpio0 5 GPIO_ACTIVE_HIGH>;
+    };
+
+    vbatt: vbatt {
+        compatible = "zmk,battery-voltage-divider";
+        io-channels = <&adc 0>;       /* P0.02 / AIN0 via 1M / 1M divider on BAT_SW */
+        output-ohms = <1000000>;
+        full-ohms = <2000000>;
+    };
+};
+
+/* REG1 kept at nRF52840 default LDO mode (safe fallback: Ebyte E73-2G4M08S1C datasheet does not confirm internal REG1 LC) */
+
+&adc {
+    status = "okay";
+};
+
+&gpiote {
+    status = "okay";
+};
+
+&gpio0 {
+    status = "okay";
+};
+
+&gpio1 {
+    status = "okay";
+};
+
+zephyr_udc0: &usbd {
+    status = "okay";
+};
+
+&flash0 {
+    /*
+     * Adafruit nRF52 S140 v6.1.1 UF2 Bootloader Partition Map (1 MB Flash)
+     * Matches nice_nano_bootloader-0.9.2_s140_6.1.1.hex STRICTLY!
+     *   0x00000..0x25FFF : MBR + SoftDevice S140 v6.1.1 (152 KB)
+     *   0x26000..0xEBFFF : ZMK Application Code         (792 KB)
+     *   0xEC000..0xF3FFF : NVS Settings Storage         ( 32 KB)
+     *   0xF4000..0xFFFFF : Adafruit UF2 Bootloader      ( 48 KB)
+     */
+    partitions {
+        compatible = "fixed-partitions";
+        #address-cells = <1>;
+        #size-cells = <1>;
+
+        sd_partition: partition@0 {
+            reg = <0x00000000 0x00026000>;
+        };
+
+        code_partition: partition@26000 {
+            reg = <0x00026000 0x000c6000>;
+        };
+
+        storage_partition: partition@ec000 {
+            reg = <0x000ec000 0x00008000>;
+        };
+
+        boot_partition: partition@f4000 {
+            reg = <0x000f4000 0x0000c000>;
+        };
+    };
+};

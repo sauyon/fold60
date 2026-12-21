@@ -1,0 +1,11 @@
+# Copyright (c) 2026 fold60 contributors
+# SPDX-License-Identifier: MIT
+#
+# First-article bring-up fallback: internal 32.768 kHz RC oscillator (LFRC).
+# Usage:
+#   west build -p -b fold60_e73//zmk -S fold60-k32src-rc -- \
+#     -DSHIELD=fold60 -DZMK_EXTRA_MODULES=<repo>
+
+name: fold60-k32src-rc
+append:
+  EXTRA_CONF_FILE: ../../zmk/bringup/k32src_rc.conf

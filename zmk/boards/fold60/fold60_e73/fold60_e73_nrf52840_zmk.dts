@@ -1,0 +1,8 @@
+/*
+ * Copyright (c) 2026 fold60 contributors
+ * SPDX-License-Identifier: MIT
+ *
+ * ZMK HWMv2 variant entry point for fold60_e73//zmk
+ */
+
+#include "fold60_e73.dts"

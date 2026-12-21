@@ -1,0 +1,7 @@
+board:
+  name: fold60_e73
+  vendor: fold60
+  socs:
+    - name: nrf52840
+      variants:
+        - name: zmk

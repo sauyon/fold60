@@ -1,0 +1,16 @@
+** Drc report for fold60_panel.kicad_pcb **
+** Created on 2026-12-20T16:13:35 **
+** Report includes: Errors, Warnings, Exclusions **
+
+** Found 0 DRC violations **
+
+** Found 0 unconnected pads **
+
+** Found 0 Footprint errors **
+
+** Ignored checks **
+    - Footprint doesn't match symbol's footprint filters
+    - Footprint not found in libraries
+    - Footprint doesn't match copy in library
+
+** End of Report **

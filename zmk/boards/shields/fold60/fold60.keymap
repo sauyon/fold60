@@ -1,0 +1,150 @@
+/*
+ * Copyright (c) 2026 fold60 contributors
+ * SPDX-License-Identifier: MIT
+ *
+ * Hands Down Neu + Arensito Symbols keymap for fold60 (62 keys: 4x6 + 7-key thumb/half)
+ * Ported from owner's Glove80 layout ("Sauyon layout 2026-01-20") with 7th outer thumb wing.
+ */
+
+#include <behaviors.dtsi>
+#include <dt-bindings/zmk/keys.h>
+#include <dt-bindings/zmk/bt.h>
+#include <dt-bindings/zmk/outputs.h>
+
+#define BASE     0
+#define SYM      1
+#define LOWER    2
+#define ADJUST   3
+#define COLEMAK  4
+#define QWERTY   5
+
+/*
+ * &soft_off fires on key release, but U_HALL1 holds P0.24 LOW for as long as the board is folded.
+ * The Hall key therefore runs a macro that taps (presses and releases) &soft_off.
+ * kscan_hall's 600 ms press debounce ignores brief magnet passes.
+ */
+
+/ {
+    combos {
+        compatible = "zmk,combos";
+
+        /* Left-half-only 3-key recovery combos (work even with FFC disconnected!) */
+        combo_left_bootloader {
+            timeout-ms = <40>;
+            key-positions = <0 12 24>; /* Left outer top 3: MINUS + TAB + ESC */
+            bindings = <&bootloader>;
+        };
+
+        combo_left_studio_unlock {
+            timeout-ms = <40>;
+            key-positions = <12 24 36>; /* Left outer lower 3: TAB + ESC + LSHFT */
+            bindings = <&studio_unlock>;
+        };
+    };
+
+    macros {
+        hall_soft_off: hall_soft_off {
+            compatible = "zmk,behavior-macro";
+            #binding-cells = <0>;
+            bindings = <&macro_tap &soft_off>;
+        };
+    };
+
+    keymap {
+        compatible = "zmk,keymap";
+
+        default_layer {
+            display-name = "Base";
+            // -----------------------------------------------------------------------------------------------------------------
+            // Hands Down Neu (Base Layer — 62 Keys)
+            // |   -   |  1  |  2  |  3  |  4  |  5  |                      |  6  |  7  |  8  |  9  |  0  |   =   |
+            // |  TAB  |  W  |  V  |  M  |  P  |  L  |                      |  /  |  .  |  Q  |  "  |  '  |   Z   |
+            // |  ESC  |  R  |  S  |  N  |  T  |  B  |                      |  ,  |  A  |  E  |  I  |  H  |   J   |
+            // | LSHFT |  X  |  C  |  F  |  D  |  G  |                      |  ;  |  U  |  O  |  Y  |  K  | RSHFT |
+            // |  t0   |  t1 |  t2 |  t3 |  t4 |  t5 |  t6 | (5 lower + 2   |  t6 |  t5 |  t4 |  t3 |  t2 |  t1   |  t0  |
+            // | CAPS  | LALT| LGUI| SPC | SYM | CTRL| LWR |  upper inner)  | DEL | SFT | ENT | BSPC| LWR | RALT  | RCTL |
+            //
+            // Physical thumb layout (matching Glove80 ergonomics + dedicated outer wings):
+            //   Left:                              [t5: LCTRL] [t6: &mo LWR] || HINGE || [t6: DEL]  [t5: &sk LSHFT] :Right
+            //   [t0: CAPS] [t1: LALT] [t2: LGUI]   [t3: SPACE] [t4: &sl SYM] || HINGE || [t4: RET]  [t3: BSPC]   [t2: &mo LWR] [t1: RALT] [t0: RCTL]
+            //   Hold both LWR thumbs (L_t6 + R_t2) in either order to activate Adjust (Layer 3).
+            bindings = <
+                &kp MINUS &kp N1   &kp N2   &kp N3    &kp N4  &kp N5                      &kp N6    &kp N7    &kp N8  &kp N9   &kp N0    &kp EQUAL
+                &kp TAB   &kp W    &kp V    &kp M     &kp P   &kp L                       &kp FSLH  &kp DOT   &kp Q   &kp DQT  &kp SQT   &kp Z
+                &kp ESC   &kp R    &kp S    &kp N     &kp T   &kp B                       &kp COMMA &kp A     &kp E   &kp I    &kp H     &kp J
+                &kp LSHFT &kp X    &kp C    &kp F     &kp D   &kp G                       &kp SEMI  &kp U     &kp O   &kp Y    &kp K     &kp RSHFT
+                &kp CAPS  &kp LALT &kp LGUI &kp SPACE &sl SYM &kp LCTRL &mo LOWER         &kp DEL   &sk LSHFT &kp RET &kp BSPC &mo LOWER &kp RALT &kp RCTRL
+                /* SW_AUX1..4 (Right flush buttons) + U_HALL1 (fold to soft-off) */
+                &bt BT_SEL 0 &bt BT_SEL 1 &out OUT_TOG &studio_unlock                     &hall_soft_off
+            >;
+        };
+
+        symbols_layer {
+            display-name = "Symbols";
+            // -----------------------------------------------------------------------------------------------------------------
+            // Arensito Symbols + Media (One-shot via &sl SYM on L_t4)
+            bindings = <
+                &kp GRAVE &kp C_MUTE &kp C_VOL_DN &kp C_VOL_UP &kp C_PREV &kp C_PP             &kp C_NEXT &trans   &trans   &trans   &trans     &kp TILDE
+                &trans    &kp LBRC   &kp RBRC     &kp LBKT     &kp RBKT   &kp AT               &kp AMPS   &kp UNDER &kp LT  &kp GT   &kp DLLR   &trans
+                &trans    &kp SEMI   &kp FSLH     &kp MINUS    &kp N0     &kp COLON            &kp BSLH   &kp N1   &kp LPAR &kp RPAR &kp EQUAL  &trans
+                &trans    &kp N6     &kp N7       &kp N8       &kp N9     &kp PLUS             &kp ASTRK  &kp N2   &kp N3   &kp N4   &kp N5     &trans
+                &trans    &trans     &trans       &trans       &trans     &trans   &mo ADJUST  &trans     &trans   &trans   &trans   &mo ADJUST &trans &trans
+                &trans    &trans     &trans       &trans                                       &trans
+            >;
+        };
+
+        lower_layer {
+            display-name = "Lower";
+            // -----------------------------------------------------------------------------------------------------------------
+            // Nav / Arrows / F-Keys / Numpad (Hold L_t6 or R_t2; hold both for Adjust)
+            bindings = <
+                &trans &kp F1    &kp F2   &kp F3   &kp F4    &kp F5                     &kp F6    &kp F7    &kp F8    &kp F9    &kp F10      &kp PSCRN
+                &trans &none     &kp HOME &kp UP   &none     &kp END                    &kp RPAR  &kp KP_N7 &kp KP_N8 &kp KP_N9 &kp KP_MINUS &kp SLCK
+                &trans &none     &kp LEFT &kp DOWN &kp RIGHT &kp PG_UP                  &kp PRCNT &kp KP_N4 &kp KP_N5 &kp KP_N6 &kp KP_PLUS  &kp KP_N0
+                &trans &kp K_APP &kp CAPS &kp F11  &kp F12   &kp PG_DN                  &kp COMMA &kp KP_N1 &kp KP_N2 &kp KP_N3 &kp KP_ENTER &trans
+                &trans &trans    &trans   &trans   &to BASE  &trans    &mo ADJUST       &trans    &trans    &trans    &trans    &mo ADJUST   &trans &trans
+                &bt BT_SEL 2 &bt BT_SEL 3 &bt BT_CLR &bootloader                        &trans
+            >;
+        };
+
+        adjust_layer {
+            display-name = "Adjust";
+            // -----------------------------------------------------------------------------------------------------------------
+            // System, Bluetooth, Output Toggle, ZMK Studio & Layout Switcher
+            bindings = <
+                &bootloader &none        &none        &none        &none        &none                 &to BASE &to COLEMAK &to QWERTY &none &bt BT_CLR_ALL &bootloader
+                &sys_reset  &none        &none        &none        &none        &none                 &none    &none       &none      &none &none          &sys_reset
+                &bt BT_CLR  &bt BT_SEL 0 &bt BT_SEL 1 &bt BT_SEL 2 &bt BT_SEL 3 &bt BT_SEL 4          &none    &none       &none      &none &none          &out OUT_TOG
+                &none       &none        &none        &none        &none        &none                 &none    &none       &none      &none &none          &studio_unlock
+                &trans      &trans       &trans       &trans       &trans       &trans       &trans   &trans   &trans      &trans     &trans &trans        &trans &trans
+                &to BASE    &to COLEMAK  &to QWERTY   &sys_reset                                      &trans
+            >;
+        };
+
+        colemak_layer {
+            display-name = "Colemak";
+            // Optional Colemak alpha overlay (from Glove80 layer 4; switch via Adjust -> CLMK / HDN)
+            bindings = <
+                &trans &trans &trans &trans &trans &trans                &trans &trans &trans    &trans  &trans   &trans
+                &trans &kp Q  &kp W  &kp F  &kp P  &kp G                 &kp J  &kp L  &kp U     &kp Y   &kp SEMI &trans
+                &trans &kp A  &kp R  &kp S  &kp T  &kp D                 &kp H  &kp N  &kp E     &kp I   &kp O    &kp SQT
+                &trans &kp Z  &kp X  &kp C  &kp V  &kp B                 &kp K  &kp M  &kp COMMA &kp DOT &kp FSLH &trans
+                &trans &trans &trans &trans &trans &trans &trans         &trans &trans &trans    &trans  &trans   &trans &trans
+                &trans &trans &trans &trans                              &trans
+            >;
+        };
+
+        qwerty_layer {
+            display-name = "QWERTY";
+            // Optional QWERTY alpha overlay (from Glove80 layer 5; switch via Adjust -> QWRT / HDN)
+            bindings = <
+                &trans &trans &trans &trans &trans &trans                &trans &trans &trans    &trans  &trans   &trans
+                &trans &kp Q  &kp W  &kp E  &kp R  &kp T                 &kp Y  &kp U  &kp I     &kp O   &kp P    &trans
+                &trans &kp A  &kp S  &kp D  &kp F  &kp G                 &kp H  &kp J  &kp K     &kp L   &kp SEMI &kp SQT
+                &trans &kp Z  &kp X  &kp C  &kp V  &kp B                 &kp N  &kp M  &kp COMMA &kp DOT &kp FSLH &trans
+                &trans &trans &trans &trans &trans &trans &trans         &trans &trans &trans    &trans  &trans   &trans &trans
+                &trans &trans &trans &trans                              &trans
+            >;
+        };
+    };
+};

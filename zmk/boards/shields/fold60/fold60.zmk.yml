@@ -1,0 +1,9 @@
+file_format: "1"
+id: fold60
+name: fold60
+type: shield
+url: https://github.com/sauyon/fold60
+requires: [fold60_e73]
+features:
+  - keys
+  - studio

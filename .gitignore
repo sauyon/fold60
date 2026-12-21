@@ -1,0 +1,26 @@
+# OS / Editor
+.DS_Store
+*.swp
+*~
+__pycache__/
+*.pyc
+
+# Ergogen debug intermediates (keep generated .kicad_pcb, .dxf, .svg)
+ergogen/output/outlines/*.yaml
+ergogen/output/points/
+ergogen/output/source/
+
+# KiCad autosaves / backups
+*-backups/
+*.kicad_pcb-bak
+*.kicad_pro-bak
+*.kicad_prl
+*.lck
+fp-info-cache
+
+# Keep ready-to-upload JLCPCB Gerber archives
+!fab/*.zip
+
+# Freerouting & intermediate SVG render scratch files
+fab/dsn/
+fab/pcb_*_routed.svg

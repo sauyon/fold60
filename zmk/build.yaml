@@ -1,0 +1,16 @@
+# ZMK GitHub Actions / West build matrix for fold60 (Turnkey E73-2G4M08S1C + 62-Key + 4 Aux + Hall)
+# Builds against custom Zephyr 4.1 HWMv2 board `fold60_e73//zmk` (nRF52840 QIAA, Normal Voltage 3.3V LDO,
+# external 32.768 kHz LFXO crystal w/ 18pF caps, Adafruit S140 v6.1.1 UF2 bootloader @ 0x26000).
+include:
+  - board: fold60_e73//zmk
+    shield: fold60
+    snippet: studio-rpc-usb-uart
+    cmake-args: -DCONFIG_ZMK_STUDIO=y
+    artifact-name: fold60-studio
+  - board: fold60_e73//zmk
+    shield: settings_reset
+    artifact-name: fold60-settings_reset
+  - board: fold60_e73//zmk
+    shield: fold60
+    snippet: fold60-k32src-rc
+    artifact-name: fold60-k32src_rc

@@ -1,0 +1,1427 @@
+meta:
+  engine: 4.1.0
+  version: 0.8
+  author: fold60
+
+units:
+  # Real Kailh PG1316S 1U square keycaps (BSPG1316S-06003: 16.00 +/- 0.15 mm; physical 16.05 x 16.25 mm -> 16.25 mm worst-case);
+  # 17.0 mm pitch preserves >= 0.75 mm inter-key gap across all 62 keys!
+  kx: 17.0
+  ky: 17.0
+  splay: 13.0
+
+points:
+  key.fiducial_notch: false
+  # Mirror symmetrically across the straight vertical center hinge axis (x = 0)
+  mirror:
+    shift: [0, 0]
+    distance: 0
+
+  zones:
+    # Absolute (0, 0) reference anchor (front-center of hinge seam)
+    origin:
+      anchor:
+        shift: [0, 0]
+      columns.c:
+        rows.r: {}
+
+    # =========================================================================
+    # 4 x 6 Column-Staggered Finger Matrix (24 keys/half, 13 deg V-splay)
+    # Stagger outer -> inner: [0, 0, +6, +10, +6, +4] mm
+    #
+    # One 10x7 diode matrix on the Ebyte E73-2G4M08S1C (nRF52840), 62 keys + 4 aux:
+    #     rows LR0..LR4 = P1.11, P1.10, P0.03, P0.28, P1.13        (left, outputs, ACTIVE_LOW)
+    #     rows RR0..RR4 = P1.09, P0.20, P0.13, P1.00, P1.02        (right, outputs, ACTIVE_LOW, over the FFC)
+    #     cols LC0..LC6 = P0.29, P0.31, P0.30, P0.26, P0.06, P0.08, P0.04 (ACTIVE_LOW|PULL_UP; shared by both halves,
+    #                     the right half's RC0..RC6 join them over the 14-pin 0.5 mm FFC [GND, 7 cols, 5 rows, GND])
+    #     Battery ADC   = P0.02 / AIN0 (1M/1M divider + 0.1uF)
+    # =========================================================================
+    hand:
+      anchor:
+        shift: [-137.5, 50.8]
+        rotate: -splay
+      key:
+        spread: kx
+        padding: ky
+      columns:
+        c0_outer:
+          # S4 on each half straddles FID2. Keep both camera targets clear.
+          rows.r0_num.fiducial_notch: true
+          key:
+            col_net: LC0
+            mirror.col_net: RC5
+        c1_pinky:
+          key:
+            col_net: LC1
+            mirror.col_net: RC4
+        c2_ring:
+          key:
+            stagger: 6
+            col_net: LC2
+            mirror.col_net: RC3
+        c3_middle:
+          key:
+            stagger: 4
+            col_net: LC3
+            mirror.col_net: RC2
+        c4_index:
+          key:
+            stagger: -4
+            col_net: LC4
+            mirror.col_net: RC1
+        c5_inner:
+          key:
+            stagger: -2
+            col_net: LC5
+            mirror.col_net: RC0
+      rows:
+        r3_bot:
+          row_net: LR3
+          mirror.row_net: RR3
+        r2_home:
+          row_net: LR2
+          mirror.row_net: RR2
+        r1_top:
+          row_net: LR1
+          mirror.row_net: RR1
+        r0_num:
+          row_net: LR0
+          mirror.row_net: RR0
+
+    # =========================================================================
+    # 7-Key Middle-Clustered Ergonomic Thumb Cluster (7 keys/half -> 62 keys!)
+    # 5-key lower primary arc (t0..t4, sweeping under c2 ring -> c3/c4 -> c5 -> center hinge)
+    # + 2-key upper-inner row (t5..t6, stacked directly above t3 & t4 in center wedge).
+    # >= 0.75 mm minimum keycap gap across all 62 real square 16.25 mm caps!
+    # Left:  LR4 x LC0..LC6 (t0..t6)
+    # Right: RR4 x RC0..RC6 (t6, t5, t4, t3, t2, t1, t0 inner -> outer)
+    # =========================================================================
+    thumb_t0:
+      anchor:
+        ref: origin_c_r
+        shift: [-89.8, 22.5]
+        rotate: -14.0
+      columns.k:
+        rows.r:
+          row_net: LR4
+          col_net: LC0
+          mirror.row_net: RR4
+          mirror.col_net: RC6
+
+    thumb_t1:
+      anchor:
+        ref: origin_c_r
+        shift: [-72.0, 17.5]
+        rotate: -11.0
+      columns.k:
+        rows.r:
+          row_net: LR4
+          col_net: LC1
+          mirror.row_net: RR4
+          mirror.col_net: RC5
+
+    thumb_t2:
+      anchor:
+        ref: origin_c_r
+        shift: [-53.5, 13.5]
+        rotate: -7.0
+      columns.k:
+        rows.r:
+          row_net: LR4
+          col_net: LC2
+          mirror.row_net: RR4
+          mirror.col_net: RC4
+
+    thumb_t3:
+      anchor:
+        ref: origin_c_r
+        shift: [-35.0, 11.0]
+        rotate: -2.0
+      columns.k:
+        rows.r:
+          row_net: LR4
+          col_net: LC3
+          mirror.row_net: RR4
+          mirror.col_net: RC3
+
+    thumb_t4:
+      anchor:
+        ref: origin_c_r
+        shift: [-17.0, 11.0]
+        rotate: 0.0
+      columns.k:
+        rows.r:
+          row_net: LR4
+          col_net: LC4
+          mirror.row_net: RR4
+          mirror.col_net: RC2
+
+    thumb_t5:
+      anchor:
+        ref: origin_c_r
+        shift: [-32.2, 28.6]
+        rotate: -2.0
+      columns.k:
+        rows.r:
+          row_net: LR4
+          col_net: LC5
+          mirror.row_net: RR4
+          mirror.col_net: RC1
+
+    thumb_t6:
+      anchor:
+        ref: origin_c_r
+        shift: [-14.6, 28.6]
+        rotate: 0.0
+      columns.k:
+        rows.r:
+          row_net: LR4
+          col_net: LC6
+          mirror.row_net: RR4
+          mirror.col_net: RC0
+
+outlines:
+  # 16.25 x 16.25 mm (r = 0.25 mm) worst-case real square Kailh PG1316S 1U keycap visualization
+  keycaps:
+    - what: rectangle
+      where: /^(mirror_)?(hand|thumb)_/
+      size: [16.25, 16.25]
+      fillet: 0.25
+
+  # 13.5 x 13.0 mm PG1316S switch body footprint reference
+  switches:
+    - what: rectangle
+      where: /^(mirror_)?(hand|thumb)_/
+      size: [13.5, 13.0]
+
+  # Center hinge reference line (x = 0, y = 0..109)
+  hinge_axis:
+    - what: rectangle
+      where:
+        ref: origin_c_r
+        shift: [0, 56.5]
+      size: [0.6, 113.0]
+
+  # Left half trapezoidal shell outer outline (148.0 x 109.0 mm, 90.2% of BK06 area!)
+  shell_left:
+    - what: polygon
+      points:
+        - ref: origin_c_r
+          shift: [0.0, 0.0]
+        - ref: origin_c_r
+          shift: [-56.0, 0.0]
+        - ref: origin_c_r
+          shift: [-105.5, 11.0]
+        - ref: origin_c_r
+          shift: [-150.5, 42.5]
+        - ref: origin_c_r
+          shift: [-138.5, 109.0]
+        - ref: origin_c_r
+          shift: [-133.0, 113.0]
+        - ref: origin_c_r
+          shift: [0.0, 113.0]
+      fillet: 2.5
+
+  shell_right:
+    - what: polygon
+      points:
+        - ref: origin_c_r
+          shift: [0.0, 0.0]
+        - ref: origin_c_r
+          shift: [56.0, 0.0]
+        - ref: origin_c_r
+          shift: [105.5, 11.0]
+        - ref: origin_c_r
+          shift: [150.5, 42.5]
+        - ref: origin_c_r
+          shift: [138.5, 109.0]
+        - ref: origin_c_r
+          shift: [133.0, 113.0]
+        - ref: origin_c_r
+          shift: [0.0, 113.0]
+      fillet: 2.5
+
+  # Magnet boss clearance notches (r = 3.90 mm around r = 3.60 mm shell bosses -> 0.30 mm clearance)
+  # Relocated (+/-104.0, 105.0) for >= 0.95 mm clearance to 16.25 mm square S8/S39 keycaps,
+  # and (+/-54.0, 104.5) to give >= 5.0 mm E73 RF antenna clearance from J_USB1/SW_PWR1!
+  mag_notches_left:
+    - what: circle
+      where:
+        ref: origin_c_r
+        shift: [-131.0, 34.0]
+      radius: 3.90
+    - what: circle
+      where:
+        ref: origin_c_r
+        shift: [-106.5, 109.0]
+      radius: 3.90
+    - what: circle
+      where:
+        ref: origin_c_r
+        shift: [-113.0, 21.4]
+      radius: 3.90
+    - what: circle
+      where:
+        ref: origin_c_r
+        shift: [-54.0, 108.5]
+      radius: 3.90
+
+  mag_notches_right:
+    - what: circle
+      where:
+        ref: origin_c_r
+        shift: [131.0, 34.0]
+      radius: 3.90
+    - what: circle
+      where:
+        ref: origin_c_r
+        shift: [106.5, 109.0]
+      radius: 3.90
+    - what: circle
+      where:
+        ref: origin_c_r
+        shift: [113.0, 21.4]
+      radius: 3.90
+    - what: circle
+      where:
+        ref: origin_c_r
+        shift: [54.0, 108.5]
+      radius: 3.90
+
+  # Local rear PCB tabs on Left PCB (extending to y = 108.1 for MSK12C02 reach & 107.8 for USB-C)
+  # Shifted far west of E73 (-14.8, 95.5) so grounded metal shells sit >= 5.53 mm from the ceramic RF antenna!
+  pwr_tab_left:
+    - what: rectangle
+      where:
+        ref: origin_c_r
+        shift: [-41.8, 110.55]
+      size: [10.6, 3.1]
+      fillet: 0.6
+
+  usb_tab_left:
+    - what: rectangle
+      where:
+        ref: origin_c_r
+        shift: [-31.3, 110.4]
+      size: [11.0, 2.8]
+      fillet: 0.6
+
+  # 32.6 mm LiPo bay drop-through PCB cutout on Left PCB (21.2 x 32.6 mm, r = 1.2 mm, 302030-only!)
+  # Centered at (-18.0, 68.4) -> x = [-28.6, -7.4], y = [52.1, 84.7], preserving the 2.90 mm spine FR-4 rib
+  # (x = [-7.4, -4.5], #13 R2), widening the J_FFC_L1 housing (y=51.50) gap 3x from 0.20 mm to 0.60 mm (MP pad 51.15 -> 0.95 mm),
+  # and giving protected 302030 cells (20.0 x 32.0 x 3.0 mm) +0.30 mm/end R1.5 clearance & 32.28 mm square-ended clear length inside r=1.2 fillets!
+  lipo_cutout_left:
+    - what: rectangle
+      where:
+        ref: origin_c_r
+        shift: [-18.0, 72.4]
+      size: [21.2, 32.6]
+      fillet: 1.2
+
+  # Left master PCB outline (with PWR/USB rear tabs, 4x magnet boss notches, and LiPo cutout)
+  pcb_left:
+    - what: polygon
+      points:
+        - ref: origin_c_r
+          shift: [-4.5, 2.5]
+        - ref: origin_c_r
+          shift: [-55.5, 2.5]
+        - ref: origin_c_r
+          shift: [-104.5, 13.35]
+        - ref: origin_c_r
+          shift: [-147.75, 43.65]
+        - ref: origin_c_r
+          shift: [-136.0, 108.2]
+        - ref: origin_c_r
+          shift: [-132.0, 110.5]
+        - ref: origin_c_r
+          shift: [-4.5, 110.5]
+      fillet: 2.0
+    - operation: add
+      name: pwr_tab_left
+    - operation: add
+      name: usb_tab_left
+    - operation: subtract
+      name: mag_notches_left
+    - operation: subtract
+      name: lipo_cutout_left
+
+  # Right-side lock-bar flush underside stowage dock cutout (9.0 x 40.0 mm, shifted clear of FFC @ y=45!)
+  lock_dock_cutout_right:
+    - what: rectangle
+      where:
+        ref: origin_c_r
+        shift: [22.5, 71.0]
+      size: [9.0, 40.0]
+      fillet: 1.0
+
+  # Right PCB outline (with 4x magnet boss notches and lock-dock cutout)
+  pcb_right:
+    - what: polygon
+      points:
+        - ref: origin_c_r
+          shift: [4.5, 2.5]
+        - ref: origin_c_r
+          shift: [55.5, 2.5]
+        - ref: origin_c_r
+          shift: [104.5, 13.35]
+        - ref: origin_c_r
+          shift: [147.75, 43.65]
+        - ref: origin_c_r
+          shift: [136.0, 108.2]
+        - ref: origin_c_r
+          shift: [132.0, 110.5]
+        - ref: origin_c_r
+          shift: [4.5, 110.5]
+      fillet: 2.0
+    - operation: subtract
+      name: mag_notches_right
+    - operation: subtract
+      name: lock_dock_cutout_right
+
+  # Component reference silhouettes for visual layout preview
+  electronics_preview:
+    # Ebyte E73-2G4M08S1C (13.0 x 18.0 mm) at (-14.8, 95.5), antenna up at y=102.5..106.5 (>=5.5 mm clear of J_USB1!)
+    - what: rectangle
+      where:
+        ref: origin_c_r
+        shift: [-14.8, 101.5]
+      size: [13.0, 18.0]
+    # HRO TYPE-C-31-M-12 USB-C receptacle (8.94 x 7.30 mm) at (-31.3, 105.0)
+    - what: rectangle
+      where:
+        ref: origin_c_r
+        shift: [-31.3, 109.0]
+      size: [8.94, 7.30]
+    # LiPo 302030 (20.0 x 32.0 x 3.0 mm protected, ~150-180 mAh) at (-18.0, 68.4)
+    - what: rectangle
+      where:
+        ref: origin_c_r
+        shift: [-18.0, 72.4]
+      size: [20.0, 32.0]
+    # MSK12C02 power switch & TS-1187A reset switch
+    - what: rectangle
+      where:
+        ref: origin_c_r
+        shift: [-41.8, 110.2]
+      size: [6.7, 2.8]
+    - what: rectangle
+      where:
+        ref: origin_c_r
+        shift: [-41.5, 101.6]
+      size: [5.1, 5.1]
+    # JST-SH SM02B-SRSS-TB battery connector at (-21.5, 43.2) facing +Y into 32.6mm LiPo bay
+    - what: rectangle
+      where:
+        ref: origin_c_r
+        shift: [-21.5, 47.2]
+      size: [4.0, 4.25]
+    # Hall-effect fold sensor DRV5032FADBZR at (-30.5, 47.0)
+    - what: rectangle
+      where:
+        ref: origin_c_r
+        shift: [-30.5, 51.0]
+      size: [2.9, 2.4]
+    # 4x User-programmable TS-1187A auxiliary push buttons on Right center wedge
+    - what: rectangle
+      where:
+        ref: origin_c_r
+        shift: [11.2, 85.0]
+      size: [5.1, 5.1]
+    - what: rectangle
+      where:
+        ref: origin_c_r
+        shift: [11.2, 74.0]
+      size: [5.1, 5.1]
+    - what: rectangle
+      where:
+        ref: origin_c_r
+        shift: [11.2, 63.0]
+      size: [5.1, 5.1]
+    - what: rectangle
+      where:
+        ref: origin_c_r
+        shift: [35.0, 103.0]
+      size: [5.1, 5.1]
+    # 14-pin 0.5mm JUSHUO AFC07-S14FCC-00 FFC ZIF connectors (mouths at +/-8.975, 45.0) + 7.5 mm 30 mm Type-A FFC
+    - what: rectangle
+      where:
+        ref: origin_c_r
+        shift: [-11.575, 49.0]
+      size: [5.2, 12.6]
+    - what: rectangle
+      where:
+        ref: origin_c_r
+        shift: [11.575, 49.0]
+      size: [5.2, 12.6]
+    - what: rectangle
+      where:
+        ref: origin_c_r
+        shift: [0.0, 49.0]
+      size: [17.95, 7.5]
+
+  # Combined top-down preview SVG
+  preview:
+    - name: shell_left
+    - operation: stack
+      name: shell_right
+    - operation: stack
+      name: pcb_left
+    - operation: stack
+      name: pcb_right
+    - operation: stack
+      name: keycaps
+    - operation: stack
+      name: electronics_preview
+    - operation: stack
+      name: hinge_axis
+
+pcbs:
+  # ===========================================================================
+  # PCB 1: Left Master Half (E73-2G4M08S1C + USB-C + Charger + LDO + 31-Key 5x7)
+  # ===========================================================================
+  fold60_left:
+    template: kicad8
+    outlines:
+      main:
+        outline: pcb_left
+    footprints:
+      pg1316_switches:
+        what: custom/pg1316s
+        where: /^(hand|thumb)_/
+        params:
+          side: "F"
+          fiducial_notch: "{{fiducial_notch}}"
+          from: "{{col_net}}"
+          to: "{{name}}_sw"
+          gnd: GND
+      diodes:
+        what: custom/sod523
+        where: /^(hand|thumb)_/
+        params:
+          side: "F"
+          reversible: false
+          include_tht: false
+          from: "{{name}}_sw"
+          to: "{{row_net}}"
+        adjust:
+          shift: [0.50, 2.40]
+
+      # --- Ebyte E73-2G4M08S1C (nRF52840, C356849), antenna UP toward rear edge y=106.5 ---
+      # Placed at (-14.8, 95.5) so grounded J_USB1 (-31.3) & SW_PWR1 (-41.8) shells sit >= 5.53 mm / 17.15 mm away!
+      mcu_e73:
+        what: custom/e73_2g4m08s1c
+        where:
+          shift: [-14.8, 99.5]
+          rotate: 180
+        params:
+          designator: "U_MCU"
+          P1:  LR0        # P1.11
+          P2:  LR1        # P1.10
+          P3:  LR2        # P0.03
+          P4:  LR3        # P0.28
+          P5:  GND
+          P6:  LR4        # P1.13
+          P7:  BAT_DIV    # P0.02 / AIN0
+          P8:  LC0        # P0.29
+          P9:  LC1        # P0.31
+          P10: LC2        # P0.30
+          P11: XL1        # P0.00 (32.768 kHz XTAL)
+          P12: LC3        # P0.26
+          P13: XL2        # P0.01 (32.768 kHz XTAL)
+          P14: LC4        # P0.06
+          P16: LC5        # P0.08
+          P18: LC6        # P0.04
+          P19: VCC33      # VDD
+          P21: GND
+          P23: VCC33      # VDDH (tied to VDD for 3.3V Normal Voltage mode!)
+          P24: GND
+          P26: RST        # P0.18 / nRESET
+          P27: VBUS_NRF   # 5V USB sense/reg: own R_VBUS1 (2R2) + C_VBM1 branch off VBUS_RAW, so charger current never sags it
+          P29: USB_DN     # D-
+          P31: USB_DP     # D+
+          P37: SWDIO
+          P39: SWCLK
+          # Right-half rows (columns are shared), charger enable and Hall
+          P15: CHG_EN     # P0.05: Q_CHG1 gate (R_CHGEN1 pulls it to VCC33 = charging; firmware drives it low in USB suspend)
+          P17: RR0        # P1.09
+          P32: RR1        # P0.20
+          P33: RR2        # P0.13
+          P36: RR3        # P1.00
+          P38: RR4        # P1.02
+          P35: HALL_FOLD  # P0.24 (DRV5032FA micropower CMOS push-pull fold sensor!)
+
+      # --- 32.768 kHz LFXO Crystal (Q13FC13500004 C32346 Basic) + 2x 18pF C1647 Basic (12.5pF load) ---
+      # Placed directly beside E73 pins 11/13 (-19.25/-17.98, 88.48) with short F.Cu-only guarded traces (0 vias, 0 VBUS crossings)
+      xtal_32k:
+        what: custom/crystal_3215
+        where:
+          shift: [-19.3, 90.2]
+          rotate: 0
+        params:
+          designator: "Y"
+          value: "32.768kHz"
+          P1: XL1
+          P2: XL2
+      c_xl1:
+        what: custom/passive_0603
+        where:
+          shift: [-23.0, 90.2]
+          rotate: 0
+        params:
+          hide_reference: true
+          designator: "C_XL"
+          value: "18pF"
+          P1: GND
+          P2: XL1
+      c_xl2:
+        what: custom/passive_0603
+        where:
+          shift: [-15.7, 90.2]
+          rotate: 0
+        params:
+          hide_reference: true
+          designator: "C_XL"
+          value: "18pF"
+          P1: XL2
+          P2: GND
+      # Local E73 VDD/VDDH decoupling right beside pins 19/21/23: 0.1uF (C14663) + 10uF bulk (C19702 Basic, $0 extra fee!)
+      c_mcu_decap:
+        what: custom/passive_0603
+        where:
+          shift: [-10.4, 90.2]
+          rotate: 0
+        params:
+          hide_reference: true
+          designator: "C_MCU"
+          value: "0.1uF"
+          P1: VCC33
+          P2: GND
+      c_mcu_bulk:
+        what: custom/passive_0603
+        where:
+          shift: [-6.1, 92.8]
+          rotate: 90
+        params:
+          hide_reference: true
+          designator: "C_MCU"
+          value: "10uF"
+          P1: VCC33
+          P2: GND
+
+      # --- USB-C 2.0 16-Pin Receptacle (HRO TYPE-C-31-M-12 C165948) + ESD + CC + PTC + Soft-Start ---
+      # Shifted to (-31.3, 105.0) for >= 5.53 mm E73 RF antenna shell clearance!
+      # VBUS_RAW (J_USB1 + U_ESD1) -> F_USB1 (C2844464 500mA/12V PTC) -> VBUS_FUSED -> Q_INR1 soft-start -> VBUS (charger, D_PWR1, Q_PWR1 gate).
+      # VBUS_RAW -> R_VBUS1 (C2078808 0805 2R2 500 mW) -> VBUS_NRF (U_MCU1:27 + C_VBM1 4.7 uF): the nRF VBUS pin carries only its own
+      # few mA, so a 4.40 V weak-hub port stays >= 4.35 V at pin 27, and the RC damps hot-plug ringing.
+      usb_c:
+        what: custom/usb_c_16p
+        where:
+          shift: [-31.3, 109.0]
+          rotate: 180
+        params:
+          designator: "J_USB"
+          GND:  GND
+          VBUS: VBUS_RAW
+          CC1:  USB_CC1
+          CC2:  USB_CC2
+          DP:   USB_DP
+          DN:   USB_DN
+      # Rotated -90 deg (north-to-south straight-through flow: P3/P4=USB_DP West, P1/P6=USB_DN East, P2=GND North, P5=VBUS_RAW South)
+      usb_esd:
+        what: custom/sot23_6
+        where:
+          shift: [-32.10, 101.10]
+          rotate: -90
+        params:
+          designator: "U_ESD"
+          value: "USBLC6-2SC6"
+          P1: USB_DN
+          P2: GND
+          P3: USB_DP
+          P4: USB_DP
+          P5: VBUS_RAW
+          P6: USB_DN
+      # Local 100 nF ESD VBUS_RAW decoupling directly beside U_ESD1 Pin 5 (VBUS_RAW) & Pin 2 (GND) (ngspice-45 verified Q <= 0.49, zero ringing!)
+      c_esd_vbus:
+        what: custom/passive_0603
+        where:
+          shift: [-34.85, 100.60]
+          rotate: -90
+        params:
+          hide_reference: true
+          designator: "C_ESD"
+          value: "0.1uF"
+          P1: GND
+          P2: VBUS_RAW
+      r_cc2:
+        what: custom/passive_0603
+        where:
+          shift: [-36.0, 102.95]
+          rotate: 0
+        params:
+          hide_reference: true
+          designator: "R_CC"
+          value: "5.1k"
+          P1: USB_CC2
+          P2: GND
+      r_cc1:
+        what: custom/passive_0603
+        where:
+          shift: [-29.5, 101.6]
+          rotate: -90
+        params:
+          hide_reference: true
+          designator: "R_CC"
+          value: "5.1k"
+          P1: USB_CC1
+          P2: GND
+      f_usb_ptc:
+        what: custom/passive_0603
+        where:
+          shift: [-38.30, 96.30]
+          rotate: -90
+        params:
+          hide_reference: true
+          designator: "F_USB"
+          value: "500mA_PTC"   # C2844464 BHFUSE BSMD0603-050-12V (500 mA hold / 1.0 A trip, 12 V, 0.10-0.80 ohm)
+          P1: VBUS_RAW
+          P2: VBUS_FUSED
+      r_vbus_damp:
+        what: custom/passive_0805
+        where:
+          shift: [-25.00, 102.95]   # nudged north to make room for Q_CHG1
+          rotate: -90
+        params:
+          hide_reference: true
+          designator: "R_VBUS"
+          value: "2R2_1%_500mW" # C2078808 Vishay CRCW08052R20FKEAHP (0805 pulse-proof): critically damps a 3 uH cable into derated C_VBM1
+          P1: VBUS_RAW
+          P2: VBUS_NRF
+      # 4.7 uF on R_VBUS1's output (tau ~5 us hot-plug filter; only ~24 uC visible at the plug with C_ESD1)
+      c_vbus_nrf:
+        what: custom/passive_0603
+        where:
+          shift: [-27.40, 99.20]
+          rotate: -90
+        params:
+          hide_reference: true
+          designator: "C_VBM"
+          value: "4.7uF"      # C19666 Basic: Samsung CL10A475KO8NNNC 16 V X5R 0603
+          P1: GND
+          P2: VBUS_NRF
+      # Soft-start P-FET (same AO3401A as Q_PWR1/Q_SW1): C_INR1 holds the gate at the source on plug-in,
+      # R_INR1 1M pulls it down (tau = 0.1 s), so C_CHG1 + VSYS caps charge over ~20 ms instead of as a step.
+      # ngspice: 125 mA peak from a 5.25 V port incl. ~80 mA steady load (charger + system).
+      q_inrush:
+        what: custom/sot23_3
+        where:
+          shift: [-41.10, 96.20]
+          rotate: 0
+        params:
+          designator: "Q_INR"
+          value: "AO3401A"
+          P1: INR_GATE   # Gate
+          P2: VBUS_FUSED # Source
+          P3: VBUS       # Drain (body diode VBUS -> VBUS_FUSED stays reverse-biased on plug-in)
+      r_inrush:
+        what: custom/passive_0603
+        where:
+          shift: [-43.80, 96.40]
+          rotate: -90   # GND pad up, into the open fill beside SW_RST1
+        params:
+          hide_reference: true
+          designator: "R_INR"
+          value: "1M"
+          P1: GND
+          P2: INR_GATE
+      c_inrush:
+        what: custom/passive_0603
+        where:
+          shift: [-45.40, 96.70]   # >= 0.3 mm clear of the S20 and S24 keycap projections
+          rotate: 90
+        params:
+          hide_reference: true
+          designator: "C_INR"
+          value: "0.1uF"
+          P1: INR_GATE
+          P2: VBUS_FUSED
+      # Gate clamp: when USB is pulled, VBUS_FUSED falls and C_INR1 drags the gate negative; this diode clamps
+      # it near 0 V so a quick replug restarts the soft-start instead of finding Q_INR1 still on.
+      d_inrush:
+        what: custom/sod523
+        where:
+          shift: [-32.60, 95.50]
+          rotate: 0
+        params:
+          designator: "D_INR"
+          side: "F"
+          reversible: false
+          include_tht: false
+          from: GND
+          to: INR_GATE
+
+      # --- MCP73831T-2ACI/OT LiPo Charger (C424093, 66.7 mA = 0.44C via 15k R_PROG1 Basic C22809) + Charge LED ---
+      # C_CHG1 & C_BAT1 unified to 0805 22 uF 25 V X5R Basic (C45783 Samsung CL21A226MAQNNNE, 10.71 uF typ @ 5.0 V / 12.3 uF typ @ 4.2 V, $0 fee!).
+      charger_ic:
+        what: custom/sot23_5
+        where:
+          shift: [-27.4, 95.80]
+          rotate: 0
+        params:
+          designator: "U_CHG"
+          value: "MCP73831T-2ACI/OT"
+          P1: CHG_STAT
+          P2: GND
+          P3: BAT_P
+          P4: VBUS
+          P5: CHG_PROG
+      r_prog:
+        what: custom/passive_0603
+        where:
+          shift: [-24.55, 96.05]
+          rotate: 90
+        params:
+          hide_reference: true
+          designator: "R_PROG"
+          value: "15k"        # C22809 Basic: 15.0 kOhm 1% -> 66.7 mA (0.44C <= 0.5C 302030 LiPo spec!)
+          P1: CHG_PROG
+          P2: CHG_PROG_LO
+      # USB-suspend charge gate: R_PROG1 returns to GND through Q_CHG1. Gate high = charging; gate low floats
+      # PROG (> 200 k) and the MCP73831 shuts down (ISS <= 50 uA), so a suspended host sees <= 2.5 mA.
+      # R_CHGEN1 holds the gate at VCC33, so a blank, resetting or bootloader MCU still charges. P0.05 only
+      # ever sees 0..VCC33: the FET drain (PROG, up to VBUS) is isolated from the pin.
+      q_chg_en:
+        what: custom/sot23_3
+        where:
+          shift: [-24.55, 99.43]
+          rotate: 180
+        params:
+          designator: "Q_CHG"
+          value: "AO3400A"   # C20917 Basic N-MOSFET, Vgs(th) <= 1.45 V
+          P1: CHG_EN       # Gate
+          P2: GND          # Source
+          P3: CHG_PROG_LO  # Drain
+      r_chg_en:
+        what: custom/passive_0603
+        where:
+          shift: [-23.75, 92.80]
+          rotate: 90
+        params:
+          hide_reference: true
+          designator: "R_CHGEN"
+          value: "1M"      # 3.3 uA while P0.05 holds the gate low
+          P1: CHG_EN
+          P2: VCC33
+      c_chg_in:
+        what: custom/passive_0805
+        where:
+          shift: [-27.4, 93.18]
+          rotate: 0
+        params:
+          hide_reference: true
+          designator: "C_CHG"
+          value: "22uF_25V_0805"  # C45783 Samsung CL21A226MAQNNNE (Basic 0805, +/-20%): 10.71 uF typ @ 5.0 V / 6.96 uF min @ 5.25 V!
+          P1: VBUS
+          P2: GND
+      d_chg_led:
+        what: custom/passive_0603
+        where:
+          shift: [-31.3, 97.8]
+          rotate: 0
+        params:
+          hide_reference: true
+          designator: "D_CHG"
+          value: "RED_0603"
+          is_led: true
+          P1: CHG_STAT
+          P2: CHG_LED_A
+      r_chg_led:
+        what: custom/passive_0603
+        where:
+          shift: [-35.6, 97.8]
+          rotate: 0
+        params:
+          hide_reference: true
+          designator: "R_LED"
+          value: "1k"
+          P1: CHG_LED_A
+          P2: VBUS
+      c_chg_out:
+        what: custom/passive_0805
+        where:
+          shift: [-30.35, 95.30]
+          rotate: 90
+        params:
+          hide_reference: true
+          designator: "C_BAT"
+          value: "22uF_25V_0805"  # Unified w/ C_CHG1 (C45783 Basic 0805, $0 fee!): 12.3 uF typ / 8.4 uF wc @ 4.2 V, placed 1.88 mm from U_CHG1:3 (VBAT)!
+          P1: BAT_P
+          P2: GND
+      d_pwr_schottky:
+        what: custom/diode_sod323
+        where:
+          shift: [-27.4, 91.30]
+          rotate: 0
+        params:
+          designator: "D_PWR"
+          value: "PMEG6010CEJ"    # Nexperia PMEG6010CEJ,115 (C406049, 60V 1A / 7A I_FRM / 10A I_FSM, 0.8 uA @ 5V, H <= 0.80 mm, SOD-323F -RD -> rot_offset 0.0)
+          K: VSYS
+          A: VBUS
+
+      # --- Power Switch (MSK12C02 C431540 @ -41.8, 106.2) -> <= 42 uA SPDT Gate Drive for Soft-Start P-FET Q_SW1 (AO3401A) ---
+      # Sliding West ("I" / "ON ->") closes Pin 2-3 (SW_GATE -> 100k R_SW_PD1 -> GND -> Q_SW1 ON, tau = 10 ms soft-start).
+      # Sliding East ("O" / "<- OFF") closes Pin 2-1 (SW_GATE -> 100k R_SW_PU1 -> BAT_P -> Q_SW1 OFF, 0.000 nA steady-state ON & OFF!).
+      power_switch:
+        what: custom/power_switch_msk12c02
+        where:
+          shift: [-41.8, 110.2]
+          rotate: 180
+        params:
+          designator: "SW_PWR"
+          P1: SW_PWR_OFF
+          P2: SW_GATE
+          P3: SW_PWR_ON
+          GND: GND
+      r_sw_pd:
+        what: custom/passive_0603
+        where:
+          shift: [-43.65, 106.05]
+          rotate: 0
+        params:
+          hide_reference: true
+          designator: "R_SW_PD"
+          value: "100k"
+          P1: SW_PWR_ON
+          P2: GND
+      r_sw_pu:
+        what: custom/passive_0603
+        where:
+          shift: [-39.65, 106.05]
+          rotate: 0
+        params:
+          hide_reference: true
+          designator: "R_SW_PU"
+          value: "100k"
+          P1: SW_PWR_OFF
+          P2: BAT_P
+      # Normally-closed cut-trace solder bridge (Nordic PPK2 current measurement on BAT_SW under removable Left L-cover!)
+      sb_bat_current:
+        what: custom/solder_bridge_nc
+        where:
+          shift: [-28.50, 43.45]
+          rotate: 0
+        params:
+          designator: "SB_BAT"
+          label: "PPK2_CUT"
+          P1: BAT_SW_IN
+          P2: BAT_SW
+      reset_switch:
+        what: custom/reset_switch_ts1187a
+        where:
+          shift: [-41.5, 101.6]
+          rotate: 0
+        params:
+          designator: "SW_RST"
+          ref_x: -4.65  # vertical label on the free west side; the Q_INR1 soft-start cluster sits below
+          ref_y: 0.6
+          ref_rot: 90
+          from: GND
+          to: RST
+
+      # --- Battery Connector, Soft-Start P-FET (Q_SW1), Load-Sharing P-FET (Q_PWR1), Ultra-Low-Iq LDO (XC6206P332MR-G), Hall Sensor & Divider ---
+      battery_jst:
+        what: custom/battery_jst_sh
+        where:
+          shift: [-21.5, 47.2]
+          rotate: 180
+        params:
+          side: "F"
+          BAT_P: BAT_P
+          BAT_N: GND
+      q_pwr_pfet:
+        what: custom/sot23_3
+        where:
+          shift: [-31.50, 54.60]
+          rotate: 0
+        params:
+          designator: "Q_PWR"
+          value: "AO3401A"
+          P1: VBUS     # Gate (pulled LOW on battery -> ON; 5V on USB -> OFF, zero back-feed!)
+          P2: VSYS     # Source
+          P3: BAT_SW   # Drain
+      q_sw_pfet:
+        what: custom/sot23_3
+        where:
+          shift: [-31.80, 58.35]
+          rotate: 0
+        params:
+          designator: "Q_SW"
+          value: "AO3401A"
+          P1: SW_GATE   # Gate (SW_PWR1 Common + 100nF C_SW_G1 to BAT_P -> tau = 10 ms soft-start, <= 42 uA switch current!)
+          P2: BAT_P     # Source (battery positive)
+          P3: BAT_SW_IN # Drain (feeds SB_BAT1 -> BAT_SW -> Q_PWR1 Drain & R_BAT1 divider)
+      c_sw_gate:
+        what: custom/passive_0603
+        where:
+          shift: [-31.80, 61.05]
+          rotate: 0
+        params:
+          hide_reference: true
+          designator: "C_SW_G"
+          value: "0.1uF"
+          P1: SW_GATE
+          P2: BAT_P
+      r_gate_pd:
+        what: custom/passive_0603
+        where:
+          shift: [-33.50, 45.20]
+          rotate: 90
+        params:
+          hide_reference: true
+          designator: "R_GATE"
+          value: "10k"
+          P1: GND
+          P2: VBUS
+      # Torex XC6206P332MR-G (C5446 Basic! 1.0 uA Iq, 200 mA, 6.0V op):
+      # Verified official Torex XC6206 datasheet & live EasyEDA C5446 pad mapping (SOT-23-3 BR @ rot_offset=180):
+      #   Pad 1 = GND (Torex Pin 1 VSS), Pad 2 = VOUT (Torex Pin 2 -> VCC33), Pad 3 (lone pad) = VIN (Torex Pin 3 -> VSYS)!
+      ldo_3v3:
+        what: custom/sot23_3
+        where:
+          shift: [-26.5, 47.8]
+          rotate: 0
+        params:
+          designator: "U_LDO"
+          value: "XC6206P332MR-G"
+          P1: GND      # JEDEC Pad 1 / Torex Pin 1 = VSS (GND)
+          P2: VCC33    # JEDEC Pad 2 / Torex Pin 2 = VOUT (VCC33)
+          P3: VSYS     # JEDEC Pad 3 / Torex Pin 3 (lone pad) = VIN (VSYS)
+      c_ldo_in:
+        what: custom/passive_0603
+        where:
+          shift: [-26.5, 45.2]
+          rotate: 0
+        params:
+          hide_reference: true
+          designator: "C_LDO"
+          value: "10uF"
+          P1: VSYS
+          P2: GND
+      c_ldo_out:
+        what: custom/passive_0603
+        where:
+          shift: [-30.5, 45.2]
+          rotate: 0
+        params:
+          hide_reference: true
+          designator: "C_LDO"
+          value: "10uF"
+          P1: VCC33
+          P2: GND
+      # TI DRV5032FADBZR (C140921, 1.6 uA @ 20 Hz, Omnipolar CMOS Push-Pull -> 0 uA pull-up bleed when folded!)
+      # Mirrored Right-cover trigger magnet pocket sits at (+30.5, 47.0) directly over U_HALL1 when folded 180 deg!
+      hall_fold:
+        what: custom/sot23_3
+        where:
+          shift: [-30.5, 51.0]
+          rotate: 0
+        params:
+          designator: "U_HALL"
+          value: "DRV5032FADBZR"
+          P1: VCC33     # TI Pin 1 = VCC
+          P2: HALL_FOLD # TI Pin 2 = OUT (CMOS Push-Pull, active-LOW when folded closed)
+          P3: GND       # TI Pin 3 = GND
+      c_hall_decap:
+        what: custom/passive_0603
+        where:
+          shift: [-30.5, 47.8]
+          rotate: 0
+        params:
+          hide_reference: true
+          designator: "C_HALL"
+          value: "0.1uF"
+          P1: VCC33
+          P2: GND
+      r_bat_top:
+        what: custom/passive_0603
+        where:
+          shift: [-33.40, 63.90]
+          rotate: 90
+        params:
+          hide_reference: true
+          designator: "R_BAT"
+          value: "1M"
+          P1: BAT_SW
+          P2: BAT_DIV
+      r_bat_bot:
+        what: custom/passive_0603
+        where:
+          shift: [-31.85, 63.90]
+          rotate: 90
+        params:
+          hide_reference: true
+          designator: "R_BAT"
+          value: "1M"
+          P1: GND
+          P2: BAT_DIV
+      c_bat_filt:
+        what: custom/passive_0603
+        where:
+          shift: [-30.30, 63.90]
+          rotate: 90
+        params:
+          hide_reference: true
+          designator: "C_DIV"
+          value: "0.1uF"
+          P1: GND
+          P2: BAT_DIV
+
+      # --- Bottom-Side (B.Cu) SWD Bootloader Flash Pads (4x 1.8mm, 2.54mm pitch, NO paste!) ---
+      swd_pads:
+        what: custom/swd_pads_bcu
+        where:
+          shift: [-14.8, 103.0]
+          rotate: 180
+        params:
+          designator: "J_SWD"
+          SWDIO: SWDIO
+          SWCLK: SWCLK
+          VCC33: VCC33
+          GND: GND
+
+      # --- 14-Pin 0.5mm Bottom-Contact FFC ZIF (JUSHUO AFC07-S14FCC-00 C38179) ---
+      # [GND, LC0..LC6, RR0..RR4, GND]: shared columns tap the thumb-row column nets right beside it;
+      # outer GND conductors give the matrix a return path across the hinge.
+      # Mouth stays at x = -8.975 (same as the old AFA07), so the 30 mm FFC span and the CAD pocket are unchanged.
+      ffc_left:
+        what: custom/ffc_zif_14_05mm
+        where:
+          shift: [-12.755, 49.0]
+          rotate: -90
+        params:
+          designator: "J_FFC_L"
+          side: "F"
+          P1: GND
+          P2: LC0
+          P3: LC1
+          P4: LC2
+          P5: LC3
+          P6: LC4
+          P7: LC5
+          P8: LC6
+          P9: RR0
+          P10: RR1
+          P11: RR2
+          P12: RR3
+          P13: RR4
+          P14: GND
+
+      # Test points for power/Hall/VSYS signals under removable Left L-cover
+      tp_l_vsys:
+        what: custom/test_point
+        where:
+          shift: [-33.5, 48.0]
+        params:
+          label_x: -1.1
+          label: "VSYS"
+          net: VSYS
+      tp_l_hall:
+        what: custom/test_point
+        where:
+          shift: [-33.5, 51.0]
+        params:
+          label_x: -1.1
+          label: "HALL"
+          net: HALL_FOLD
+      tp_l_3v3:
+        what: custom/test_point
+        where:
+          shift: [-18.0, 53.2]
+        params:
+          label_x: 0
+          label_y: -1.35
+          label: "3V3"
+          net: VCC33
+      tp_l_gnd:
+        what: custom/test_point
+        where:
+          shift: [-20.4, 53.2]
+        params:
+          label_x: 0
+          label_y: -1.35
+          label: "GND"
+          net: GND
+      # 3x Non-Collinear 1.0 mm JLCPCB PCBA Fiducials (Left)
+      fid_l1:
+        what: custom/fiducial_1mm
+        where:
+          shift: [-114.0, 30.5]
+      fid_l2:
+        what: custom/fiducial_1mm
+        where:
+          shift: [-124.5, 107.5]
+      fid_l3:
+        what: custom/fiducial_1mm
+        where:
+          shift: [-7.5, 5.5]
+
+      # 6x FEA-verified M2 registration / heat-stake holes (2.2 mm NPTH, 0.000 mm^3 square-cap collision!)
+      mount_fl:
+        what: ceoloide/mounting_hole_npth
+        where:
+          shift: [-122.0, 30.0]
+        params:
+          hole_size: 2.2
+          hole_drill: 2.2
+      mount_rl:
+        what: ceoloide/mounting_hole_npth
+        where:
+          shift: [-116.0, 108.5]
+        params:
+          hole_size: 2.2
+          hole_drill: 2.2
+      mount_fc:
+        what: ceoloide/mounting_hole_npth
+        where:
+          shift: [-105.0, 28.5]
+        params:
+          hole_size: 2.2
+          hole_drill: 2.2
+      mount_rc:
+        what: ceoloide/mounting_hole_npth
+        where:
+          shift: [-48.2, 104.8]
+        params:
+          hole_size: 2.2
+          hole_drill: 2.2
+      mount_pin_b:
+        what: ceoloide/mounting_hole_npth
+        where:
+          shift: [-42.5, 24.5]
+        params:
+          hole_size: 2.2
+          hole_drill: 2.2
+      mount_pin_a:
+        what: ceoloide/mounting_hole_npth
+        where:
+          shift: [-6.5, 16.5]
+        params:
+          hole_size: 2.2
+          hole_drill: 2.2
+
+  # ===========================================================================
+  # PCB 2: Right Half (31 keys + 4 aux, passive 5x7 matrix wired straight to the Left E73 over the FFC)
+  # ===========================================================================
+  fold60_right:
+    template: kicad8
+    outlines:
+      main:
+        outline: pcb_right
+    footprints:
+      pg1316_switches:
+        what: custom/pg1316s
+        where: /^mirror_(hand|thumb)_/
+        params:
+          side: "F"
+          fiducial_notch: "{{fiducial_notch}}"
+          from: "{{col_net}}"
+          to: "{{name}}_sw"
+          gnd: GND
+      diodes:
+        what: custom/sod523
+        where: /^mirror_(hand|thumb)_/
+        params:
+          side: "F"
+          reversible: false
+          include_tht: false
+          from: "{{name}}_sw"
+          to: "{{row_net}}"
+        adjust:
+          shift: [-0.50, 2.40]
+      # --- 4x Extra User-Programmable Flush Tactile Push Buttons (TS-1187A C318884 Basic, $0 fee!) ---
+      # Wired into the 4 unused Right matrix slots (RR0..RR3 x RC6) with RB520S-30 Preferred Schottky diodes!
+      sw_aux1:
+        what: custom/reset_switch_ts1187a
+        where:
+          shift: [11.2, 85.0]
+          rotate: 90
+        params:
+          designator: "SW_AUX"
+          from: RC6
+          to: sw_aux1_sw
+      d_aux1:
+        what: custom/sod523
+        where:
+          shift: [11.2, 90.2]
+          rotate: 0
+        params:
+          designator: "D_AUX"
+          side: "F"
+          reversible: false
+          include_tht: false
+          from: sw_aux1_sw
+          to: RR0
+      sw_aux2:
+        what: custom/reset_switch_ts1187a
+        where:
+          shift: [11.2, 74.0]
+          rotate: 90
+        params:
+          designator: "SW_AUX"
+          from: RC6
+          to: sw_aux2_sw
+      d_aux2:
+        what: custom/sod523
+        where:
+          shift: [11.2, 79.5]
+          rotate: 0
+        params:
+          designator: "D_AUX"
+          side: "F"
+          reversible: false
+          include_tht: false
+          from: sw_aux2_sw
+          to: RR1
+      sw_aux3:
+        what: custom/reset_switch_ts1187a
+        where:
+          shift: [11.2, 63.0]
+          rotate: 90
+        params:
+          designator: "SW_AUX"
+          from: RC6
+          to: sw_aux3_sw
+      d_aux3:
+        what: custom/sod523
+        where:
+          shift: [11.2, 68.5]
+          rotate: 0
+        params:
+          designator: "D_AUX"
+          side: "F"
+          reversible: false
+          include_tht: false
+          from: sw_aux3_sw
+          to: RR2
+      sw_aux4:
+        what: custom/reset_switch_ts1187a
+        where:
+          shift: [35.0, 103.0]
+          rotate: 0
+        params:
+          designator: "SW_AUX"
+          ref_y: -3.9
+          from: RC6
+          to: sw_aux4_sw
+      d_aux4:
+        what: custom/sod523
+        where:
+          shift: [35.0, 98.0]
+          rotate: 0
+        params:
+          designator: "D_AUX"
+          side: "F"
+          reversible: false
+          include_tht: false
+          from: sw_aux4_sw
+          to: RR3
+      # Mirror of J_FFC_L1 (mouth at x = +8.975 facing -X). Pin n here sits at the same Y as Left pin 15-n,
+      # so a straight Type-A FFC maps [GND, LC0..LC6 = RC0..RC6, RR0..RR4, GND] 1:1.
+      ffc_right:
+        what: custom/ffc_zif_14_05mm
+        where:
+          shift: [12.755, 49.0]
+          rotate: 90
+        params:
+          designator: "J_FFC_R"
+          side: "F"
+          P1: GND
+          P2: RR4
+          P3: RR3
+          P4: RR2
+          P5: RR1
+          P6: RR0
+          P7: RC6
+          P8: RC5
+          P9: RC4
+          P10: RC3
+          P11: RC2
+          P12: RC1
+          P13: RC0
+          P14: GND
+      tp_r_gnd:
+        what: custom/test_point
+        where:
+          shift: [21.0, 48.0]
+        params:
+          label_x: 0
+          label_y: 1.45
+          label: "GND"
+          net: GND
+      tp_r_gnd_b:
+        what: custom/test_point
+        where:
+          shift: [21.0, 48.0]
+        params:
+          side: "B"
+          label: "GND"
+          net: GND
+
+      # 3x Non-Collinear 1.0 mm JLCPCB PCBA Fiducials (Right)
+      fid_r1:
+        what: custom/fiducial_1mm
+        where:
+          shift: [114.0, 30.5]
+      fid_r2:
+        what: custom/fiducial_1mm
+        where:
+          shift: [124.5, 107.5]
+      fid_r3:
+        what: custom/fiducial_1mm
+        where:
+          shift: [7.5, 5.5]
+
+      # 6x Mirrored FEA-verified M2 registration / heat-stake holes (2.2 mm NPTH)
+      mount_fr:
+        what: ceoloide/mounting_hole_npth
+        where:
+          shift: [122.0, 30.0]
+        params:
+          hole_size: 2.2
+          hole_drill: 2.2
+      mount_rr:
+        what: ceoloide/mounting_hole_npth
+        where:
+          shift: [116.0, 108.5]
+        params:
+          hole_size: 2.2
+          hole_drill: 2.2
+      mount_fc:
+        what: ceoloide/mounting_hole_npth
+        where:
+          shift: [105.0, 28.5]
+        params:
+          hole_size: 2.2
+          hole_drill: 2.2
+      mount_rc:
+        what: ceoloide/mounting_hole_npth
+        where:
+          shift: [48.2, 104.8]
+        params:
+          hole_size: 2.2
+          hole_drill: 2.2
+      mount_pin_b:
+        what: ceoloide/mounting_hole_npth
+        where:
+          shift: [42.5, 24.5]
+        params:
+          hole_size: 2.2
+          hole_drill: 2.2
+      mount_pin_a:
+        what: ceoloide/mounting_hole_npth
+        where:
+          shift: [6.5, 16.5]
+        params:
+          hole_size: 2.2
+          hole_drill: 2.2

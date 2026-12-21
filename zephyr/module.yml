@@ -1,0 +1,6 @@
+name: fold60
+build:
+  settings:
+    board_root: zmk
+    dts_root: zmk
+    snippet_root: .

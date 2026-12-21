@@ -1,0 +1,3 @@
+zephyr_library_include_directories(${CMAKE_SOURCE_DIR}/include)
+zephyr_library_sources_ifdef(CONFIG_ZMK_USB usb_suspend_charge.c)
+zephyr_library_sources_ifdef(CONFIG_ZMK_PM_SOFT_OFF hall_soft_off_waker.c)

@@ -1,0 +1,16 @@
+# Copyright (c) 2026 fold60 contributors
+# SPDX-License-Identifier: MIT
+
+description: |
+  Hall unfold wake from ZMK soft-off. Arms SENSE on the Hall pin with GPIOTE
+  masked and reboots if the lid is already open.
+
+compatible: "fold60,hall-soft-off-waker"
+
+include: base.yaml
+
+properties:
+  gpios:
+    type: phandle-array
+    required: true
+    description: Hall output, active when the lid is open.
