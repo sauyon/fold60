@@ -598,7 +598,7 @@ html, body {
     right: 0;
     bottom: calc(60px + env(safe-area-inset-bottom));
     width: 100%;
-    max-height: 54dvh;
+    max-height: 45dvh;
     border-radius: 16px 16px 0 0;
     border-left: none;
     border-right: none;
@@ -745,7 +745,7 @@ html, body {
             <button class="chip" data-slice-axis="z">Z</button>
           </div>
           <div class="row" id="sliceSliderRow" style="display:none;">
-            <input type="range" id="sliceSlider" min="-20" max="20" step="0.1" value="0" aria-label="Section Plane Position">
+            <input type="range" id="sliceSlider" min="-20" max="20" step="0.05" value="0" aria-label="Section Plane Position">
             <button class="chip" id="btnSliceFlip" aria-pressed="false" style="min-width:46px;">Flip</button>
           </div>
         </div>
@@ -840,7 +840,7 @@ const MECHANISMS = {
       y: [52.5, 80.0, 66.25],
       z: [-2.0, 10.0, 3.5],
     },
-    sliceVizSize: [42, 22],
+    sliceVizExtents: { x: [34, 16], y: [36, 16], z: [36, 34] },
     gridY: -2.2,
     description:
       "Original zero-gap captive U-shaped PLA cup rocker on Left PETG hanger C(−0.80, 2.20), locking Right PETG keeper. Tilts 40° CW to clear keeper before folding 0°→180° around hinge pin (0, 7.0).",
@@ -864,25 +864,25 @@ const MECHANISMS = {
       {
         id: "iso",
         label: "3/4 View",
-        cam: { pos: [26, -15, 38], target: [2.5, 3.2, 0] },
+        cam: { pos: [31, -18, 46], target: [0, 3.2, 0] },
         slice: { axis: "off" },
       },
       {
         id: "section_s1",
         label: "End-On Section S1",
-        cam: { pos: [1.8, 3.8, 28], target: [1.8, 3.5, 0] },
+        cam: { pos: [0, 3.8, 28], target: [0, 3.5, 0] },
         slice: { axis: "y", pos: 66.25, flip: false },
       },
       {
         id: "underside",
         label: "Underside",
-        cam: { pos: [14, -30, 24], target: [1.5, 2.0, 0] },
+        cam: { pos: [14, -30, 24], target: [0, 2.0, 0] },
         slice: { axis: "off" },
       },
       {
         id: "folded",
         label: "Folded 180°",
-        cam: { pos: [-34, 15, 48], target: [2.5, 11.5, 0] },
+        cam: { pos: [-34, 15, 48], target: [0, 11.5, 0] },
         slice: { axis: "off" },
         pose: { unlockPct: 100, foldDeg: 180 },
       },
@@ -916,7 +916,7 @@ const MECHANISMS = {
       y: [58.0, 96.0, 78.2],
       z: [-0.5, 9.8, 3.0],
     },
-    sliceVizSize: [46, 20],
+    sliceVizExtents: { x: [44, 16], y: [24, 16], z: [24, 44] },
     gridY: -0.25,
     description:
       "Flush underside 50/50 tandem seesaw rocker (0.00 mm desk hang in both states). Press front pad (−9.0° CW in YZ around y=75.5, z=2.15) to clear both front-bottom & rear-top keepers.",
@@ -940,25 +940,25 @@ const MECHANISMS = {
       {
         id: "iso",
         label: "3/4 View",
-        cam: { pos: [28, -18, 36], target: [2.0, 3.2, 0] },
+        cam: { pos: [30, -18, 38], target: [0, 3.2, 0] },
         slice: { axis: "off" },
       },
       {
         id: "yz_seesaw",
         label: "YZ Seesaw Section",
-        cam: { pos: [52, 4.5, -3.5], target: [-0.95, 3.2, -3.5] },
+        cam: { pos: [64, 4.5, 0], target: [-0.95, 3.2, 0] },
         slice: { axis: "x", pos: -0.95, flip: false },
       },
       {
         id: "xz_vrail",
         label: "XZ V-Rail Section",
-        cam: { pos: [1.2, 4.0, 26], target: [1.2, 3.5, -1.2] },
+        cam: { pos: [0, 4.0, 28], target: [0, 3.5, -1.2] },
         slice: { axis: "y", pos: 78.2, flip: false },
       },
       {
         id: "underside",
         label: "Underside",
-        cam: { pos: [14, -40, 20], target: [2.0, 1.5, 0] },
+        cam: { pos: [14, -44, 20], target: [0, 1.5, 0] },
         slice: { axis: "off" },
       },
     ],
@@ -983,7 +983,7 @@ const MECHANISMS = {
       y: [-19.5, 19.5, 0.0],
       z: [-0.2, 16.0, 4.2],
     },
-    sliceVizSize: [54, 22],
+    sliceVizExtents: { x: [44, 18], y: [52, 18], z: [52, 44] },
     gridY: -0.15,
     description:
       "Design Y+ flush top seam (0.30×45° shadow bevel + 0.25 mm capillary break) paired with a monolithic 360° 95A TPU nub-in-groove ring anchored by a buried 45° PETG dovetail.",
@@ -1006,25 +1006,25 @@ const MECHANISMS = {
       {
         id: "iso",
         label: "3/4 View",
-        cam: { pos: [42, 30, 48], target: [4.0, 3.4, 0] },
+        cam: { pos: [44, 32, 52], target: [0, 3.4, 0] },
         slice: { axis: "off" },
       },
       {
         id: "mid_edge",
         label: "Mid-Edge Section",
-        cam: { pos: [18.5, 8.2, 23.0], target: [19.8, 3.5, 0.0] },
+        cam: { pos: [18.5, 8.2, 24.0], target: [19.8, 3.5, 0.0] },
         slice: { axis: "y", pos: 0.0, flip: false },
       },
       {
         id: "corner",
         label: "Corner Section",
-        cam: { pos: [3.0, 15.0, -19.5], target: [14.5, 3.4, 13.0] },
+        cam: { pos: [3.0, 15.0, -21.0], target: [14.5, 3.4, 13.0] },
         slice: { axis: "y", pos: -12.5, flip: true },
       },
       {
         id: "top",
         label: "Top View",
-        cam: { pos: [5, 64, 8], target: [5, 3.0, 0] },
+        cam: { pos: [0, 76, 8], target: [0, 3.0, 0] },
         slice: { axis: "off" },
       },
     ],
@@ -1101,22 +1101,29 @@ class MechanismLabApp {
       partVisible: {},
     };
 
-    this.loadedGeos = new Map();
     this.tabRoots = new Map();
-    this.tabParts = new Map();
     this.materials = [];
     this.xrayMaterials = [];
     this.cutMeshes = [];
     this.clipPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 10000);
     this.camLerp = null;
     this.ready = false;
+    this.tabReady = {};
+    this.tabLoadState = {};
     this.failedUrls = [];
+    this._sheetZoomFactor = 1.0;
     this._lastTime = performance.now();
+
+    for (const [id, spec] of Object.entries(MECHANISMS)) {
+      this.tabReady[id] = false;
+      this.tabLoadState[id] = { loaded: 0, failed: 0, total: spec.parts.length };
+    }
 
     this._initThree();
     this._initMaterials();
     this._buildAllAssemblies();
     this._bindUI();
+    this.selectTab(this.activeTabId, false);
     this._loadAllStls();
     this._animate();
   }
@@ -1166,7 +1173,7 @@ class MechanismLabApp {
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;
     this.controls.minDistance = 6;
-    this.controls.maxDistance = 240;
+    this.controls.maxDistance = 420;
     this.controls.maxPolarAngle = Math.PI * 0.98;
     this.controls.addEventListener("start", () => {
       this.camLerp = null;
@@ -1401,9 +1408,34 @@ class MechanismLabApp {
     }
   }
 
+  isTabReady(tabId = this.activeTabId) {
+    return Boolean(this.tabReady[tabId]);
+  }
+
+  _syncLoadingBanner() {
+    const banner = document.getElementById("loadingBanner");
+    if (!banner) return;
+    const st = this.tabLoadState[this.activeTabId];
+    if (!st) return;
+    if (this.tabReady[this.activeTabId]) {
+      banner.classList.add("hidden");
+    } else if (st.failed > 0 && st.loaded + st.failed >= st.total) {
+      banner.textContent = `Failed loading ${st.failed} STL(s) for ${MECHANISMS[this.activeTabId].name}`;
+      banner.classList.remove("hidden");
+    } else {
+      let totalLoaded = 0;
+      let totalAll = 0;
+      for (const s of Object.values(this.tabLoadState)) {
+        totalLoaded += s.loaded + s.failed;
+        totalAll += s.total;
+      }
+      banner.textContent = `Loading mechanism STLs (${totalLoaded}/${totalAll})…`;
+      banner.classList.remove("hidden");
+    }
+  }
+
   _loadAllStls() {
     const loader = new STLLoader();
-    const banner = document.getElementById("loadingBanner");
     const jobs = [];
     for (const [tabId, spec] of Object.entries(MECHANISMS)) {
       for (const part of spec.parts) {
@@ -1413,18 +1445,18 @@ class MechanismLabApp {
     let done = 0;
     const total = jobs.length;
 
-    const finishOne = () => {
+    const finishOne = (tabId, ok) => {
       done += 1;
-      banner.textContent = `Loading mechanism STLs (${done}/${total})…`;
-      if (done === total) {
-        if (this.failedUrls.length === 0) {
-          this.ready = true;
-          banner.classList.add("hidden");
-        } else {
-          banner.textContent = `Failed loading ${this.failedUrls.length} STL(s)`;
-        }
-        this.selectTab(this.activeTabId, false);
+      const st = this.tabLoadState[tabId];
+      if (ok) st.loaded += 1;
+      else st.failed += 1;
+      if (st.loaded === st.total && st.failed === 0) {
+        this.tabReady[tabId] = true;
       }
+      if (done === total) {
+        this.ready = this.failedUrls.length === 0;
+      }
+      this._syncLoadingBanner();
     };
 
     for (const { tabId, spec, part } of jobs) {
@@ -1439,11 +1471,12 @@ class MechanismLabApp {
           const mesh = new THREE.Mesh(geo, mat);
           mesh.castShadow = true;
           mesh.receiveShadow = true;
+          mesh.visible = this.state.partVisible[tabId][part.key] !== false;
 
           if (cutMat) {
             const cutMesh = new THREE.Mesh(geo, cutMat);
             cutMesh.userData.isPetg = isPetg;
-            cutMesh.visible = false;
+            cutMesh.visible = this.state.sliceAxis !== "off" && !(this.state.xray && isPetg);
             cutMesh.renderOrder = 1;
             mesh.add(cutMesh);
             this.cutMeshes.push(cutMesh);
@@ -1459,13 +1492,13 @@ class MechanismLabApp {
             else h.coverGrp.add(mesh);
           }
           h.parts[part.key] = mesh;
-          finishOne();
+          finishOne(tabId, true);
         },
         undefined,
         (err) => {
           console.error(`Failed to load STL ${part.url}:`, err);
           this.failedUrls.push(part.url);
-          finishOne();
+          finishOne(tabId, false);
         }
       );
     }
@@ -1506,6 +1539,7 @@ class MechanismLabApp {
     this._applyXray();
     this._applySlice();
     this._syncPlayUI();
+    this._syncLoadingBanner();
     this.applyPreset(spec.presets[0].id, animateCam);
   }
 
@@ -1611,11 +1645,16 @@ class MechanismLabApp {
 
     const endPos = new THREE.Vector3(...preset.cam.pos);
     const endTgt = new THREE.Vector3(...preset.cam.target);
-    // Slightly widen distance on portrait mobile/iPad so presets stay cleanly framed
-    const aspect = Math.max(0.4, this.host.clientWidth / Math.max(1, this.host.clientHeight));
+    // Widen camera distance cleanly on narrow portrait screens (iPad/phone) and open mobile sheet
+    const aspect = Math.max(0.35, this.host.clientWidth / Math.max(1, this.host.clientHeight));
+    let distScale = 1.0;
     if (aspect < 0.95) {
-      const scale = Math.min(1.55, 1.04 / aspect);
-      endPos.sub(endTgt).multiplyScalar(scale).add(endTgt);
+      distScale = Math.min(2.30, 1.15 / aspect);
+    }
+    this._updateViewportFraming(false);
+    distScale *= this._sheetZoomFactor;
+    if (Math.abs(distScale - 1.0) > 1e-4) {
+      endPos.sub(endTgt).multiplyScalar(distScale).add(endTgt);
     }
 
     if (!animate) {
@@ -1654,7 +1693,7 @@ class MechanismLabApp {
       const [mn, mx, defVal] = spec.sliceRanges[axis];
       slider.min = String(mn);
       slider.max = String(mx);
-      slider.step = "0.1";
+      slider.step = "0.05";
       if (typeof posMm === "number" && !Number.isNaN(posMm)) {
         this.state.slicePos = Math.max(mn, Math.min(mx, posMm));
       } else {
@@ -1693,7 +1732,7 @@ class MechanismLabApp {
     // CAD -> World: wx = cadX, wy = cadZ, wz = yCenter - cadY
     const p = this.state.slicePos;
     const sign = this.state.sliceFlip ? -1 : 1;
-    const [vw, vh] = spec.sliceVizSize;
+    const [vw, vh] = spec.sliceVizExtents[axis];
     this.sliceViz.scale.set(vw, vh, 1);
 
     if (axis === "x") {
@@ -1786,7 +1825,9 @@ class MechanismLabApp {
       let tone = overrideTone;
       if (!phase) {
         if (foldDeg > 1.0 && unlockFrac < 0.92) {
-          phase = "INTERLOCK WARNING — unlock lever before folding";
+          phase = spec.id === "u_rocker"
+            ? "INTERLOCK WARNING — unlock lever before folding"
+            : "INTERLOCK WARNING — unlock seesaw before folding";
           tone = "warn";
         } else if (foldDeg >= 178) {
           phase = spec.id === "u_rocker" ? "FOLDED 180° — captive lever stowed" : "FOLDED 180° — 0.00 mm protrusion";
@@ -1992,10 +2033,12 @@ class MechanismLabApp {
     btnToggle.addEventListener("click", () => {
       const hidden = inspector.classList.toggle("desktop-hidden");
       btnToggle.classList.toggle("active", !hidden);
+      this._updateViewportFraming(true);
     });
     const toggleMobileSheet = () => {
       const open = inspector.classList.toggle("mobile-open");
       btnMobile.textContent = open ? "Controls ▼" : "Controls ▲";
+      this._updateViewportFraming(true);
     };
     btnMobile.addEventListener("click", toggleMobileSheet);
     sheetHead.addEventListener("click", toggleMobileSheet);
@@ -2018,13 +2061,83 @@ class MechanismLabApp {
     });
   }
 
+  _computeSheetZoomFactor() {
+    const isNarrow = window.innerWidth <= 900;
+    const inspector = document.getElementById("inspector");
+    if (!isNarrow || !inspector || !inspector.classList.contains("mobile-open")) {
+      return 1.0;
+    }
+    const h = Math.max(1, this.host.clientHeight);
+    const hud = document.getElementById("hud");
+    const dock = document.querySelector(".play-dock");
+    const hudBottom = hud ? hud.offsetTop + hud.offsetHeight + 8 : 56;
+    const dockH = dock ? dock.offsetHeight : 60;
+    const sheetH = inspector.offsetHeight || Math.round(h * 0.45);
+    const sheetTop = Math.max(hudBottom + 100, h - dockH - sheetH);
+    const availH = Math.max(100, sheetTop - hudBottom);
+    return Math.min(2.15, Math.max(1.25, (h * 0.78) / availH));
+  }
+
+  _updateViewportFraming(adjustCameraDist = true) {
+    const w = Math.max(1, this.host.clientWidth);
+    const h = Math.max(1, this.host.clientHeight);
+    const isNarrow = window.innerWidth <= 900;
+    const inspector = document.getElementById("inspector");
+    const hud = document.getElementById("hud");
+    const dock = document.querySelector(".play-dock");
+
+    if (!isNarrow && inspector && inspector.classList.contains("mobile-open")) {
+      inspector.classList.remove("mobile-open");
+      const btnMobile = document.getElementById("btnMobileSheet");
+      if (btnMobile) btnMobile.textContent = "Controls ▲";
+    }
+
+    const mobileSheetOpen = Boolean(isNarrow && inspector && inspector.classList.contains("mobile-open"));
+    const desktopInspectorOpen = Boolean(!isNarrow && inspector && !inspector.classList.contains("desktop-hidden"));
+
+    let offsetX = 0;
+    let offsetY = 0;
+    if (mobileSheetOpen) {
+      const hudBottom = hud ? hud.offsetTop + hud.offsetHeight + 8 : 56;
+      const dockH = dock ? dock.offsetHeight : 60;
+      const sheetH = inspector.offsetHeight || Math.round(h * 0.45);
+      const sheetTop = Math.max(hudBottom + 100, h - dockH - sheetH);
+      const yCenterVis = (hudBottom + sheetTop) * 0.5;
+      offsetY = h * 0.5 - yCenterVis;
+    } else if (desktopInspectorOpen) {
+      const inspW = (inspector.offsetWidth || 304) + 12;
+      offsetX = inspW * 0.5;
+    }
+
+    const nextZoom = mobileSheetOpen ? this._computeSheetZoomFactor() : 1.0;
+    if (adjustCameraDist && Math.abs(nextZoom - this._sheetZoomFactor) > 1e-4) {
+      const ratio = nextZoom / this._sheetZoomFactor;
+      if (this.camLerp) {
+        this.camLerp.endPos.sub(this.camLerp.endTgt).multiplyScalar(ratio).add(this.camLerp.endTgt);
+        this.camLerp.startPos.sub(this.camLerp.startTgt).multiplyScalar(ratio).add(this.camLerp.startTgt);
+      } else {
+        this.camera.position.sub(this.controls.target).multiplyScalar(ratio).add(this.controls.target);
+        this.controls.update();
+      }
+      this._sheetZoomFactor = nextZoom;
+    } else if (!adjustCameraDist) {
+      this._sheetZoomFactor = nextZoom;
+    }
+
+    this.camera.aspect = w / h;
+    if (Math.abs(offsetX) > 0.5 || Math.abs(offsetY) > 0.5) {
+      this.camera.setViewOffset(w, h, offsetX, offsetY, w, h);
+    } else {
+      this.camera.clearViewOffset();
+    }
+  }
+
   _resize() {
     const w = Math.max(1, this.host.clientWidth);
     const h = Math.max(1, this.host.clientHeight);
-    this.camera.aspect = w / h;
-    this.camera.updateProjectionMatrix();
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(w, h);
+    this._updateViewportFraming(true);
   }
 
   _animate() {
@@ -2033,7 +2146,7 @@ class MechanismLabApp {
     const dt = Math.min(0.05, (now - this._lastTime) / 1000);
     this._lastTime = now;
 
-    if (this.state.playing && this.ready) {
+    if (this.state.playing && this.isTabReady(this.activeTabId)) {
       const spec = MECHANISMS[this.activeTabId];
       const totalDur = spec.timeline.reduce((acc, s) => acc + s.dur, 0);
       let nextU = this.state.cycleU + (dt * this.state.speed) / totalDur;
