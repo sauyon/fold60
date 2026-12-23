@@ -1,0 +1,2072 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%237c3aed'/><text x='16' y='22' text-anchor='middle' font-family='sans-serif' font-weight='800' font-size='16' fill='white'>F</text></svg>">
+<title>fold60 — WIP Locking Mechanisms 3D Lab</title>
+<style>
+:root {
+  --bg: #0c1118;
+  --surface: rgba(15, 22, 34, 0.88);
+  --surface-solid: #111827;
+  --surface-2: rgba(24, 34, 51, 0.92);
+  --border: rgba(148, 163, 184, 0.18);
+  --border-strong: rgba(148, 163, 184, 0.30);
+  --text: #eef2f8;
+  --muted: #94a3b8;
+  --violet: #7c3aed;
+  --violet-hi: #a78bfa;
+  --violet-soft: rgba(124, 58, 237, 0.22);
+  --teal: #14b8a6;
+  --teal-soft: rgba(20, 184, 166, 0.20);
+  --amber: #f59e0b;
+  --amber-soft: rgba(245, 158, 11, 0.20);
+  --green: #22c55e;
+  --green-soft: rgba(34, 197, 94, 0.18);
+  --cyan: #38bdf8;
+  --radius: 12px;
+  --shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100dvh;
+  height: 100vh;
+}
+
+/* === Top Bar & Mechanism Tabs === */
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  padding-top: max(8px, env(safe-area-inset-top));
+  background: rgba(12, 17, 24, 0.96);
+  border-bottom: 1px solid var(--border);
+  z-index: 40;
+  flex-shrink: 0;
+  flex-wrap: nowrap;
+}
+
+.brand {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.brand strong {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #fff;
+}
+.brand-pill {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--violet-soft);
+  color: var(--violet-hi);
+  border: 1px solid rgba(167, 139, 250, 0.35);
+}
+
+.tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(24, 34, 51, 0.85);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 3px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex: 1;
+  max-width: 720px;
+}
+.tabs::-webkit-scrollbar {
+  display: none;
+}
+.tab-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 7px 12px;
+  border-radius: 7px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex: 1;
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+  touch-action: manipulation;
+}
+.tab-btn:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.05);
+}
+.tab-btn.active {
+  background: var(--violet);
+  border-color: rgba(196, 181, 253, 0.45);
+  color: #fff;
+  box-shadow: 0 2px 10px rgba(124, 58, 237, 0.42);
+}
+
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.btn {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 7px 11px;
+  border-radius: 8px;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  white-space: nowrap;
+  touch-action: manipulation;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+.btn:hover {
+  border-color: var(--border-strong);
+  background: rgba(34, 48, 71, 0.96);
+}
+.btn.active {
+  background: var(--violet-soft);
+  border-color: var(--violet-hi);
+  color: #e9d5ff;
+}
+.btn.primary {
+  background: var(--violet);
+  border-color: rgba(196, 181, 253, 0.45);
+  color: #fff;
+}
+.btn.primary:hover {
+  background: #6d28d9;
+}
+
+/* === Main 3D Stage === */
+.stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+#canvasHost {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+.loading-banner {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: var(--surface);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--border-strong);
+  padding: 12px 18px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  z-index: 30;
+  pointer-events: none;
+  box-shadow: var(--shadow);
+}
+.loading-banner.hidden {
+  display: none;
+}
+
+/* === Top-Left Telemetry HUD === */
+.hud {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  z-index: 20;
+  pointer-events: none;
+  max-width: min(440px, calc(100% - 332px));
+}
+.hud-card {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  background: var(--surface);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 7px 11px;
+  box-shadow: var(--shadow);
+  font-size: 11.5px;
+}
+.phase-badge {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--violet-soft);
+  color: #ddd6fe;
+  border: 1px solid rgba(167, 139, 250, 0.35);
+}
+.phase-badge.locked {
+  background: var(--green-soft);
+  color: #86efac;
+  border-color: rgba(74, 222, 128, 0.35);
+}
+.phase-badge.moving {
+  background: var(--violet-soft);
+  color: #ddd6fe;
+  border-color: rgba(167, 139, 250, 0.45);
+}
+.phase-badge.warn {
+  background: var(--amber-soft);
+  color: #fde68a;
+  border-color: rgba(251, 191, 36, 0.40);
+}
+.hud-kv {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+}
+.hud-k {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.hud-v {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #f8fafc;
+}
+.hud-sep {
+  width: 1px;
+  height: 12px;
+  background: var(--border-strong);
+}
+.hud-desc {
+  color: #cbd5e1;
+  font-size: 11px;
+  line-height: 1.38;
+}
+
+/* === Legend Pill (Bottom-Left Desktop) === */
+.legend-bar {
+  position: absolute;
+  left: 12px;
+  bottom: 72px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  background: var(--surface);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 6px 10px;
+  font-size: 11px;
+  color: #cbd5e1;
+  z-index: 18;
+  pointer-events: none;
+}
+.swatch-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  flex-shrink: 0;
+}
+
+/* === Right Inspector Panel (Desktop) / Collapsible Sheet (Narrow) === */
+.inspector {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  bottom: 12px;
+  width: 304px;
+  background: var(--surface);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  z-index: 25;
+  overflow: hidden;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease;
+}
+.inspector.desktop-hidden {
+  transform: translateX(330px);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.sheet-head {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  min-height: 44px;
+}
+.sheet-pill {
+  width: 38px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--muted);
+  opacity: 0.55;
+}
+
+.inspector-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overscroll-behavior: contain;
+}
+
+.sec {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding-bottom: 11px;
+  border-bottom: 1px solid var(--border);
+}
+.sec:last-child {
+  border-bottom: none;
+  padding-bottom: 2px;
+}
+.sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  color: #e2e8f0;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.row input[type="range"] {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--violet-hi);
+  cursor: pointer;
+}
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+.grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.chip {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 7px 7px;
+  border-radius: 8px;
+  cursor: pointer;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  touch-action: manipulation;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+.chip:hover {
+  border-color: var(--border-strong);
+  background: rgba(34, 48, 71, 0.96);
+}
+.chip.active {
+  background: var(--violet-soft);
+  border-color: var(--violet-hi);
+  color: #e9d5ff;
+}
+.chip.solid-active {
+  background: var(--violet);
+  border-color: rgba(196, 181, 253, 0.5);
+  color: #fff;
+}
+.chip.teal-active {
+  background: var(--teal-soft);
+  border-color: var(--teal);
+  color: #5eead4;
+}
+
+.note-box {
+  background: rgba(124, 58, 237, 0.10);
+  border: 1px solid rgba(167, 139, 250, 0.22);
+  border-radius: 9px;
+  padding: 8px 10px;
+  font-size: 11px;
+  line-height: 1.42;
+  color: #cbd5e1;
+}
+.note-box strong {
+  color: #e9d5ff;
+}
+
+/* === Bottom Playback Dock === */
+.play-dock {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--surface);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 7px 10px;
+  box-shadow: var(--shadow);
+  z-index: 26;
+  max-width: calc(100% - 340px);
+}
+.play-progress-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 150px;
+  flex: 1;
+}
+.play-progress-wrap input[type="range"] {
+  width: 170px;
+  accent-color: var(--violet-hi);
+  cursor: pointer;
+}
+.mobile-only {
+  display: none;
+}
+
+/* === Narrow / Tablet Portrait / Mobile Responsive Layout === */
+@media (max-width: 900px) {
+  .topbar {
+    flex-wrap: wrap;
+    padding: 7px 10px;
+    gap: 6px;
+  }
+  .brand-pill {
+    display: none;
+  }
+  .tabs {
+    order: 3;
+    flex-basis: 100%;
+    max-width: none;
+  }
+  .tab-btn {
+    min-height: 40px;
+    font-size: 11.5px;
+    padding: 6px 8px;
+  }
+  .desktop-only {
+    display: none !important;
+  }
+  .mobile-only {
+    display: inline-flex;
+  }
+  .hud {
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    max-width: none;
+  }
+  .hud-desc {
+    display: none;
+  }
+  .legend-bar {
+    display: none;
+  }
+  .play-dock {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    max-width: none;
+    border-radius: 14px 14px 0 0;
+    border-left: none;
+    border-right: none;
+    border-bottom: none;
+    padding: 8px 10px calc(8px + env(safe-area-inset-bottom)) 10px;
+  }
+  .play-dock .btn {
+    min-height: 44px;
+    padding: 0 12px;
+  }
+  .play-progress-wrap {
+    min-width: 0;
+  }
+  .play-progress-wrap input[type="range"] {
+    width: 100%;
+    min-width: 60px;
+    height: 44px;
+  }
+  .inspector {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: calc(60px + env(safe-area-inset-bottom));
+    width: 100%;
+    max-height: 54dvh;
+    border-radius: 16px 16px 0 0;
+    border-left: none;
+    border-right: none;
+    border-bottom: none;
+    transform: translateY(calc(100% + 80px));
+    opacity: 0;
+    pointer-events: none;
+  }
+  .inspector.desktop-hidden {
+    transform: translateY(calc(100% + 80px));
+    opacity: 0;
+    pointer-events: none;
+  }
+  .inspector.mobile-open {
+    transform: translateY(0);
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .sheet-head {
+    display: flex;
+  }
+  .chip {
+    min-height: 42px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .row input[type="range"] {
+    height: 40px;
+  }
+}
+
+@media (pointer: coarse) {
+  .chip, .btn, .tab-btn {
+    min-height: 42px;
+  }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <strong>fold60</strong>
+      <span class="brand-pill">Mechanism Lab</span>
+    </div>
+
+    <nav class="tabs" role="tablist" aria-label="Locking Mechanism Candidates">
+      <button class="tab-btn active" role="tab" aria-selected="true" data-tab="u_rocker">1. Captive U-Rocker (V1)</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="v10_seesaw">2. Underside Seesaw (V10)</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="v6_cover">3. 360° TPU Cover Lock (V6)</button>
+    </nav>
+
+    <div class="top-actions">
+      <a class="btn" href="./ipad-tester.html?view=3d" title="Back to full fold60 3D Preview">← Full 3D</a>
+      <button class="btn active desktop-only" id="btnToggleInspector">Controls</button>
+      <button class="btn" id="btnReset">Reset</button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <div id="canvasHost"></div>
+    <div class="loading-banner" id="loadingBanner">Loading mechanism STLs…</div>
+
+    <div class="hud" id="hud">
+      <div class="hud-card">
+        <span class="phase-badge locked" id="hudPhase">LOCKED — zero-gap hold</span>
+        <span class="hud-sep"></span>
+        <span class="hud-kv"><span class="hud-k" id="hudMetric1Label">Lever</span><span class="hud-v" id="hudMetric1Val">0.0°</span></span>
+        <span class="hud-sep" id="hudMetric2Sep"></span>
+        <span class="hud-kv" id="hudMetric2Wrap"><span class="hud-k" id="hudMetric2Label">Fold</span><span class="hud-v" id="hudMetric2Val">0.0°</span></span>
+      </div>
+      <div class="hud-card hud-desc" id="hudDesc"></div>
+    </div>
+
+    <div class="legend-bar" id="legendBar"></div>
+
+    <aside class="inspector" id="inspector" aria-label="Mechanism Controls">
+      <div class="sheet-head" id="sheetHead">
+        <span style="font-size:12px;font-weight:700;">Controls &amp; Cutaway</span>
+        <div class="sheet-pill"></div>
+        <span style="font-size:12px;color:var(--violet-hi);font-weight:700;">Done</span>
+      </div>
+
+      <div class="inspector-scroll">
+        <!-- Camera & Section Presets -->
+        <div class="sec">
+          <div class="sec-head"><span>Camera &amp; Section Presets</span></div>
+          <div class="grid-2" id="presetGrid"></div>
+        </div>
+
+        <!-- Kinematic Manual Controls (tab-adaptive) -->
+        <div class="sec" id="secKinematics">
+          <div class="sec-head"><span>Manual Kinematics</span></div>
+
+          <div id="ctrlLockWrap">
+            <div class="sec-head" style="margin-top:2px;">
+              <span id="lockSliderLabel">Lock / Unlock</span>
+              <span class="mono" id="lockSliderVal">0% (0.0°)</span>
+            </div>
+            <div class="row">
+              <input type="range" id="lockSlider" min="0" max="100" step="0.5" value="0" aria-label="Lock Unlock Travel">
+              <button class="chip" id="btnLockZero" style="min-width:48px;">Lock</button>
+              <button class="chip" id="btnLockFull" style="min-width:56px;">Unlock</button>
+            </div>
+          </div>
+
+          <div id="ctrlFoldWrap">
+            <div class="sec-head" style="margin-top:4px;">
+              <span>Fold Angle</span>
+              <span class="mono" id="foldSliderVal">0.0°</span>
+            </div>
+            <div class="row">
+              <input type="range" id="foldSlider" min="0" max="180" step="0.5" value="0" aria-label="Fold Angle Degrees">
+              <button class="chip" id="btnFold0" style="min-width:38px;">0°</button>
+              <button class="chip" id="btnFold180" style="min-width:46px;">180°</button>
+            </div>
+          </div>
+
+          <div id="ctrlLiftWrap" style="display:none;">
+            <div class="sec-head" style="margin-top:2px;">
+              <span>Cover Lift</span>
+              <span class="mono" id="liftSliderVal">0.0 mm</span>
+            </div>
+            <div class="row">
+              <input type="range" id="liftSlider" min="0" max="12" step="0.1" value="0" aria-label="Cover Lift Millimeters">
+              <button class="chip" id="btnLift0" style="min-width:44px;">Flush</button>
+              <button class="chip" id="btnLift6" style="min-width:44px;">+6</button>
+            </div>
+            <button class="chip" id="btnV6HighlightSection" style="margin-top:4px;">Highlight Cross-Section</button>
+          </div>
+        </div>
+
+        <!-- Live Clipping / Section Cutaway -->
+        <div class="sec">
+          <div class="sec-head">
+            <span>Section Cutaway</span>
+            <span class="mono" id="sliceReadout">Off</span>
+          </div>
+          <div class="grid-4" id="sliceAxisGrid">
+            <button class="chip solid-active" data-slice-axis="off">Off</button>
+            <button class="chip" data-slice-axis="x">X</button>
+            <button class="chip" data-slice-axis="y">Y</button>
+            <button class="chip" data-slice-axis="z">Z</button>
+          </div>
+          <div class="row" id="sliceSliderRow" style="display:none;">
+            <input type="range" id="sliceSlider" min="-20" max="20" step="0.1" value="0" aria-label="Section Plane Position">
+            <button class="chip" id="btnSliceFlip" aria-pressed="false" style="min-width:46px;">Flip</button>
+          </div>
+        </div>
+
+        <!-- X-Ray & Part Visibility -->
+        <div class="sec">
+          <div class="sec-head">
+            <span>X-Ray &amp; Parts</span>
+            <button class="chip" id="btnXray" aria-pressed="false" style="padding:4px 9px;font-size:10.5px;">X-Ray PETG</button>
+          </div>
+          <div class="grid-3" id="partsGrid"></div>
+        </div>
+
+        <!-- Animation Loop & Speed -->
+        <div class="sec">
+          <div class="sec-head">
+            <span>Animation Playback</span>
+            <button class="chip active" id="btnLoop" aria-pressed="true" style="padding:4px 9px;font-size:10.5px;">Loop: On</button>
+          </div>
+          <div class="grid-3" id="speedGrid">
+            <button class="chip" data-speed="0.5">0.5×</button>
+            <button class="chip solid-active" data-speed="1">1×</button>
+            <button class="chip" data-speed="2">2×</button>
+          </div>
+        </div>
+
+        <!-- Engineering Spec Card -->
+        <div class="sec">
+          <div class="sec-head"><span>Geometry Notes</span></div>
+          <div class="note-box" id="specNotes"></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Bottom Playback Dock -->
+    <div class="play-dock">
+      <button class="btn primary" id="btnPlay" aria-label="Play or Pause Staged Animation">▶ Play</button>
+      <div class="play-progress-wrap">
+        <input type="range" id="cycleSlider" min="0" max="1000" step="1" value="0" aria-label="Animation Cycle Scrub">
+        <span class="mono" id="cyclePct" style="min-width:34px;text-align:right;">0%</span>
+      </div>
+      <button class="btn mobile-only" id="btnMobileSheet">Controls ▲</button>
+    </div>
+  </main>
+</div>
+
+<script type="module">
+import * as THREE from "./vendor/three/three.module.js";
+import { OrbitControls } from "./vendor/three/OrbitControls.js";
+import { STLLoader } from "./vendor/three/STLLoader.js";
+
+const DEG2RAD = Math.PI / 180;
+
+function smoothstep(t) {
+  const c = Math.max(0, Math.min(1, t));
+  return c * c * (3 - 2 * c);
+}
+
+// Evaluate a staged timeline from normalized u in [0, 1]
+function evalTimeline(stages, u) {
+  const total = stages.reduce((acc, s) => acc + s.dur, 0);
+  const t = Math.max(0, Math.min(total, u * total));
+  let acc = 0;
+  for (let i = 0; i < stages.length; i++) {
+    const s = stages[i];
+    if (t <= acc + s.dur || i === stages.length - 1) {
+      const local = s.dur > 0 ? Math.max(0, Math.min(1, (t - acc) / s.dur)) : 1;
+      return s.eval(local);
+    }
+    acc += s.dur;
+  }
+  return stages[0].eval(0);
+}
+
+// Exact CAD-sourced mechanism definitions
+const MECHANISMS = {
+  u_rocker: {
+    id: "u_rocker",
+    name: "Captive U-Rocker (V1)",
+    kind: "hinge",
+    yCenter: 66.25, // Midpoint of coupon Y=[53.0..79.5]
+    hingeZ: 7.0,
+    pinY0: 52.0,
+    pinY1: 80.5,
+    pinD: 1.75,
+    pivot: { x: -0.80, y: 66.25, z: 2.20 },
+    unlockMaxDeg: 40.0,
+    unlockAxis: "y",
+    unlockSign: +1, // +40 deg around +Y = CW in XZ (spine_latch_geom.py)
+    sliceRanges: {
+      x: [-16, 16, 0.0],
+      y: [52.5, 80.0, 66.25],
+      z: [-2.0, 10.0, 3.5],
+    },
+    sliceVizSize: [42, 22],
+    gridY: -2.2,
+    description:
+      "Original zero-gap captive U-shaped PLA cup rocker on Left PETG hanger C(−0.80, 2.20), locking Right PETG keeper. Tilts 40° CW to clear keeper before folding 0°→180° around hinge pin (0, 7.0).",
+    notes:
+      "<strong>Original Zero-Gap Coupon (z):</strong><br>" +
+      "• Pivot C = (−0.80, 2.20) mm; unlock = +40° CW<br>" +
+      "• Hinge pin axis = (x=0, z=7.0), Ø1.75 mm pin<br>" +
+      "• Load faces printed at 0.00 mm PETG/PLA gap; lever wraps Left hanger &amp; folds with Left half.",
+    legend: [
+      { label: "Left PETG + Hanger", color: "#3b4c63" },
+      { label: "Right PETG + Keeper", color: "#28394f" },
+      { label: "PLA U-Cup Rocker", color: "#7c3aed" },
+      { label: "Ø1.75 Hinge Pin", color: "#cbd5e1" },
+    ],
+    parts: [
+      { key: "left", label: "Left PETG", url: "./wip-stls/u_rocker_left.stl", role: "leftShell" },
+      { key: "right", label: "Right PETG", url: "./wip-stls/u_rocker_right.stl", role: "rightShell" },
+      { key: "lever", label: "U-Rocker", url: "./wip-stls/u_rocker_lever.stl", role: "latch" },
+    ],
+    presets: [
+      {
+        id: "iso",
+        label: "3/4 View",
+        cam: { pos: [26, -15, 38], target: [2.5, 3.2, 0] },
+        slice: { axis: "off" },
+      },
+      {
+        id: "section_s1",
+        label: "End-On Section S1",
+        cam: { pos: [1.8, 3.8, 28], target: [1.8, 3.5, 0] },
+        slice: { axis: "y", pos: 66.25, flip: false },
+      },
+      {
+        id: "underside",
+        label: "Underside",
+        cam: { pos: [14, -30, 24], target: [1.5, 2.0, 0] },
+        slice: { axis: "off" },
+      },
+      {
+        id: "folded",
+        label: "Folded 180°",
+        cam: { pos: [-34, 15, 48], target: [2.5, 11.5, 0] },
+        slice: { axis: "off" },
+        pose: { unlockPct: 100, foldDeg: 180 },
+      },
+    ],
+    timeline: [
+      { dur: 1.2, eval: () => ({ unlockPct: 0, foldDeg: 0, phase: "LOCKED — zero-gap hold", tone: "locked" }) },
+      { dur: 1.5, eval: (t) => ({ unlockPct: smoothstep(t) * 100, foldDeg: 0, phase: "UNLOCKING — U-lever tilting 40° CW", tone: "moving" }) },
+      { dur: 2.6, eval: (t) => ({ unlockPct: 100, foldDeg: smoothstep(t) * 180, phase: "FOLDING — 0° → 180° around hinge pin", tone: "moving" }) },
+      { dur: 1.4, eval: () => ({ unlockPct: 100, foldDeg: 180, phase: "FOLDED 180° — captive lever stowed", tone: "locked" }) },
+      { dur: 2.6, eval: (t) => ({ unlockPct: 100, foldDeg: (1 - smoothstep(t)) * 180, phase: "UNFOLDING — 180° → 0° flat", tone: "moving" }) },
+      { dur: 1.5, eval: (t) => ({ unlockPct: (1 - smoothstep(t)) * 100, foldDeg: 0, phase: "LOCKING — hook re-engaging keeper", tone: "moving" }) },
+      { dur: 0.8, eval: () => ({ unlockPct: 0, foldDeg: 0, phase: "LOCKED — zero-gap hold", tone: "locked" }) },
+    ],
+  },
+
+  v10_seesaw: {
+    id: "v10_seesaw",
+    name: "Underside Seesaw (V10)",
+    kind: "hinge",
+    yCenter: 77.0, // Midpoint of housing Y=[58.0..96.0]
+    hingeZ: 7.0,
+    pinY0: 57.0,
+    pinY1: 97.0,
+    pinD: 1.75,
+    pivot: { x: 0.0, y: 75.50, z: 2.15 },
+    unlockMaxDeg: 9.0,
+    unlockAxis: "x",
+    unlockSign: -1, // -9.0 deg around +X = CW in YZ (Front lifts +1.98mm, Rear drops -2.14mm)
+    sliceRanges: {
+      x: [-8.5, 8.5, -0.95],
+      y: [58.0, 96.0, 78.2],
+      z: [-0.5, 9.8, 3.0],
+    },
+    sliceVizSize: [46, 20],
+    gridY: -0.25,
+    description:
+      "Flush underside 50/50 tandem seesaw rocker (0.00 mm desk hang in both states). Press front pad (−9.0° CW in YZ around y=75.5, z=2.15) to clear both front-bottom & rear-top keepers.",
+    notes:
+      "<strong>V10 Flush Underside Seesaw:</strong><br>" +
+      "• Pivot = (y=75.50, z=2.15) mm; unlock = −9.0° CW in YZ<br>" +
+      "• Tandem load sharing: front bed-anchored + rear roof keepers<br>" +
+      "• Captive 45° side V-rail at y=[77.2..79.2] &amp; bistable PLA detent.",
+    legend: [
+      { label: "Left PETG Housing", color: "#3b4c63" },
+      { label: "Right PETG Housing", color: "#28394f" },
+      { label: "PLA Seesaw Rocker", color: "#7c3aed" },
+      { label: "Ø1.75 Hinge Pin", color: "#cbd5e1" },
+    ],
+    parts: [
+      { key: "left", label: "Left PETG", url: "./wip-stls/v10_left.stl", role: "leftShell" },
+      { key: "right", label: "Right PETG", url: "./wip-stls/v10_right.stl", role: "rightShell" },
+      { key: "rocker", label: "V10 Rocker", url: "./wip-stls/v10_rocker.stl", role: "latch" },
+    ],
+    presets: [
+      {
+        id: "iso",
+        label: "3/4 View",
+        cam: { pos: [28, -18, 36], target: [2.0, 3.2, 0] },
+        slice: { axis: "off" },
+      },
+      {
+        id: "yz_seesaw",
+        label: "YZ Seesaw Section",
+        cam: { pos: [52, 4.5, -3.5], target: [-0.95, 3.2, -3.5] },
+        slice: { axis: "x", pos: -0.95, flip: false },
+      },
+      {
+        id: "xz_vrail",
+        label: "XZ V-Rail Section",
+        cam: { pos: [1.2, 4.0, 26], target: [1.2, 3.5, -1.2] },
+        slice: { axis: "y", pos: 78.2, flip: false },
+      },
+      {
+        id: "underside",
+        label: "Underside",
+        cam: { pos: [14, -40, 20], target: [2.0, 1.5, 0] },
+        slice: { axis: "off" },
+      },
+    ],
+    timeline: [
+      { dur: 1.2, eval: () => ({ unlockPct: 0, foldDeg: 0, phase: "LOCKED — tandem dual keepers engaged", tone: "locked" }) },
+      { dur: 1.4, eval: (t) => ({ unlockPct: smoothstep(t) * 100, foldDeg: 0, phase: "UNLOCKING — pressing front pad (−9.0°)", tone: "moving" }) },
+      { dur: 2.6, eval: (t) => ({ unlockPct: 100, foldDeg: smoothstep(t) * 180, phase: "FOLDING — 0° → 180° clear of keepers", tone: "moving" }) },
+      { dur: 1.4, eval: () => ({ unlockPct: 100, foldDeg: 180, phase: "FOLDED 180° — 0.00 mm protrusion", tone: "locked" }) },
+      { dur: 2.6, eval: (t) => ({ unlockPct: 100, foldDeg: (1 - smoothstep(t)) * 180, phase: "UNFOLDING — 180° → 0° flat", tone: "moving" }) },
+      { dur: 1.4, eval: (t) => ({ unlockPct: (1 - smoothstep(t)) * 100, foldDeg: 0, phase: "LOCKING — pressing rear pad (0.0°)", tone: "moving" }) },
+      { dur: 0.8, eval: () => ({ unlockPct: 0, foldDeg: 0, phase: "LOCKED — tandem dual keepers engaged", tone: "locked" }) },
+    ],
+  },
+
+  v6_cover: {
+    id: "v6_cover",
+    name: "360° TPU Cover Lock (V6)",
+    kind: "cover",
+    yCenter: 0.0,
+    sliceRanges: {
+      x: [-23.5, 23.5, 0.0],
+      y: [-19.5, 19.5, 0.0],
+      z: [-0.2, 16.0, 4.2],
+    },
+    sliceVizSize: [54, 22],
+    gridY: -0.15,
+    description:
+      "Design Y+ flush top seam (0.30×45° shadow bevel + 0.25 mm capillary break) paired with a monolithic 360° 95A TPU nub-in-groove ring anchored by a buried 45° PETG dovetail.",
+    notes:
+      "<strong>V6 Design Y+ &amp; 360° TPU Nub:</strong><br>" +
+      "• Envelope: 46×38×6.75 mm installed (1:1 SLAB_H=7.0)<br>" +
+      "• Buried 45° PETG dovetail + raised upper cone seal @ z=5.45<br>" +
+      "• Mode A1 low-strain 360° TPU nub locks continuously around all 4 corners.",
+    legend: [
+      { label: "PETG Shell + Groove", color: "#2d3b4e" },
+      { label: "PETG Hollow Cover", color: "#d8e0ea" },
+      { label: "360° 95A TPU Ring", color: "#14b8a6" },
+    ],
+    parts: [
+      { key: "shell", label: "PETG Shell", url: "./wip-stls/v6_shell.stl", role: "leftShell" },
+      { key: "coverPetg", label: "Cover PETG", url: "./wip-stls/v6_cover_petg.stl", role: "coverPetg" },
+      { key: "coverTpu", label: "360° TPU", url: "./wip-stls/v6_cover_tpu.stl", role: "tpu" },
+    ],
+    presets: [
+      {
+        id: "iso",
+        label: "3/4 View",
+        cam: { pos: [42, 30, 48], target: [4.0, 3.4, 0] },
+        slice: { axis: "off" },
+      },
+      {
+        id: "mid_edge",
+        label: "Mid-Edge Section",
+        cam: { pos: [18.5, 8.2, 23.0], target: [19.8, 3.5, 0.0] },
+        slice: { axis: "y", pos: 0.0, flip: false },
+      },
+      {
+        id: "corner",
+        label: "Corner Section",
+        cam: { pos: [3.0, 15.0, -19.5], target: [14.5, 3.4, 13.0] },
+        slice: { axis: "y", pos: -12.5, flip: true },
+      },
+      {
+        id: "top",
+        label: "Top View",
+        cam: { pos: [5, 64, 8], target: [5, 3.0, 0] },
+        slice: { axis: "off" },
+      },
+    ],
+    timeline: [
+      { dur: 0.9, eval: () => ({ liftMm: 6.0, phase: "RAISED (+6.0 mm) — aligned above entry funnel", tone: "moving" }) },
+      {
+        dur: 1.9,
+        eval: (t) => {
+          // Slight tactile hesitation around snap-over ridge (~2.2 mm) before snapping home
+          const s = smoothstep(t);
+          const snapCurve = s < 0.62 ? (s / 0.62) * 0.68 : 0.68 + Math.pow((s - 0.62) / 0.38, 0.72) * 0.32;
+          const lift = 6.0 * (1 - snapCurve);
+          const phase = lift > 2.6 ? "LOWERING — entering 34.6° funnel" : "SNAP-OVER — 360° TPU nub engaging groove";
+          return { liftMm: lift, phase, tone: "moving" };
+        },
+      },
+      { dur: 1.6, eval: () => ({ liftMm: 0.0, phase: "SEATED FLUSH (0.0 mm) — Design Y+ & 360° nub locked", tone: "locked" }) },
+      {
+        dur: 1.8,
+        eval: (t) => ({
+          liftMm: smoothstep(t) * 6.0,
+          phase: "RELEASING — lifting cover & peeling nub clear",
+          tone: "moving",
+        }),
+      },
+      { dur: 0.8, eval: () => ({ liftMm: 6.0, phase: "RAISED (+6.0 mm) — cover removed", tone: "moving" }) },
+    ],
+  },
+};
+
+function createStudioEnvMap(renderer) {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envScene = new THREE.Scene();
+  envScene.background = new THREE.Color(0x1b2432);
+  const panels = [
+    { pos: [0, 10, 0], scale: [18, 1, 18], color: 0xffffff, intensity: 1.8 },
+    { pos: [-12, 6, 8], scale: [1, 10, 14], color: 0xdbeafe, intensity: 1.4 },
+    { pos: [12, 5, -6], scale: [1, 10, 14], color: 0xfef3c7, intensity: 1.2 },
+    { pos: [0, -8, 0], scale: [20, 1, 20], color: 0xe2e8f0, intensity: 1.65 },
+  ];
+  const geo = new THREE.BoxGeometry(1, 1, 1);
+  for (const p of panels) {
+    const mat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(p.color).multiplyScalar(p.intensity),
+    });
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(...p.pos);
+    m.scale.set(...p.scale);
+    envScene.add(m);
+  }
+  const rt = pmrem.fromScene(envScene, 0.04);
+  geo.dispose();
+  pmrem.dispose();
+  return rt.texture;
+}
+
+class MechanismLabApp {
+  constructor() {
+    this.host = document.getElementById("canvasHost");
+    this.activeTabId = "u_rocker";
+    this.state = {
+      playing: false,
+      loop: true,
+      speed: 1.0,
+      cycleU: 0.0,
+      unlockPct: 0.0,
+      foldDeg: 0.0,
+      liftMm: 0.0,
+      xray: false,
+      sliceAxis: "off",
+      slicePos: 0.0,
+      sliceFlip: false,
+      activePreset: "iso",
+      partVisible: {},
+    };
+
+    this.loadedGeos = new Map();
+    this.tabRoots = new Map();
+    this.tabParts = new Map();
+    this.materials = [];
+    this.xrayMaterials = [];
+    this.cutMeshes = [];
+    this.clipPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 10000);
+    this.camLerp = null;
+    this.ready = false;
+    this.failedUrls = [];
+    this._lastTime = performance.now();
+
+    this._initThree();
+    this._initMaterials();
+    this._buildAllAssemblies();
+    this._bindUI();
+    this._loadAllStls();
+    this._animate();
+  }
+
+  _regMat(mat, isXrayTarget = false) {
+    mat.clipShadows = true;
+    this.materials.push(mat);
+    if (isXrayTarget) this.xrayMaterials.push(mat);
+    return mat;
+  }
+
+  _initThree() {
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color(0x0c1118);
+
+    const w = Math.max(1, this.host.clientWidth);
+    const h = Math.max(1, this.host.clientHeight);
+    this.camera = new THREE.PerspectiveCamera(34, w / h, 0.2, 800);
+    this.camera.position.set(26, 20, 32);
+
+    this.renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: false,
+      powerPreference: "high-performance",
+      preserveDrawingBuffer: true,
+    });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setSize(w, h);
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.18;
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.localClippingEnabled = true;
+
+    const canvas = this.renderer.domElement;
+    canvas.style.display = "block";
+    canvas.style.width = "100%";
+    canvas.style.height = "100%";
+    canvas.style.touchAction = "none";
+    this.host.appendChild(canvas);
+
+    this.envTex = createStudioEnvMap(this.renderer);
+    this.scene.environment = this.envTex;
+
+    this.controls = new OrbitControls(this.camera, canvas);
+    this.controls.enableDamping = true;
+    this.controls.dampingFactor = 0.08;
+    this.controls.minDistance = 6;
+    this.controls.maxDistance = 240;
+    this.controls.maxPolarAngle = Math.PI * 0.98;
+    this.controls.addEventListener("start", () => {
+      this.camLerp = null;
+    });
+
+    // Crisp studio lighting including bright underside inspection illumination
+    this.scene.add(new THREE.HemisphereLight(0xe0f2fe, 0x94a3b8, 1.12));
+
+    const keyLight = new THREE.DirectionalLight(0xfffbeb, 1.55);
+    keyLight.position.set(42, 70, 48);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(2048, 2048);
+    keyLight.shadow.camera.near = 10;
+    keyLight.shadow.camera.far = 200;
+    const sc = 42;
+    keyLight.shadow.camera.left = -sc;
+    keyLight.shadow.camera.right = sc;
+    keyLight.shadow.camera.top = sc;
+    keyLight.shadow.camera.bottom = -sc;
+    keyLight.shadow.bias = -0.0005;
+    this.scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight(0x93c5fd, 0.90);
+    rimLight.position.set(-45, 36, -42);
+    this.scene.add(rimLight);
+
+    const underBounce = new THREE.DirectionalLight(0xfffbeb, 1.95);
+    underBounce.position.set(26, -55, 22);
+    this.scene.add(underBounce);
+
+    const underFill = new THREE.DirectionalLight(0xc4b5fd, 1.15);
+    underFill.position.set(-28, -50, -24);
+    this.scene.add(underFill);
+
+    // Subtle studio floor shadow catcher + fine millimeter grid
+    const floorGeo = new THREE.PlaneGeometry(240, 240);
+    this.floorMesh = new THREE.Mesh(floorGeo, new THREE.ShadowMaterial({ opacity: 0.25 }));
+    this.floorMesh.rotation.x = -Math.PI / 2;
+    this.floorMesh.receiveShadow = true;
+    this.scene.add(this.floorMesh);
+
+    this.gridHelper = new THREE.GridHelper(120, 24, 0x2c3b52, 0x182233);
+    this.scene.add(this.gridHelper);
+
+    // Translucent clipping plane indicator frame
+    const svGeo = new THREE.PlaneGeometry(1, 1);
+    const svMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.08,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    this.sliceViz = new THREE.Mesh(svGeo, svMat);
+    this.sliceViz.add(
+      new THREE.LineSegments(
+        new THREE.EdgesGeometry(svGeo),
+        new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.65 })
+      )
+    );
+    this.sliceViz.visible = false;
+    this.scene.add(this.sliceViz);
+
+    new ResizeObserver(() => this._resize()).observe(this.host);
+  }
+
+  _initMaterials() {
+    this.matLeftShell = this._regMat(
+      new THREE.MeshStandardMaterial({
+        color: 0x344459,
+        roughness: 0.50,
+        metalness: 0.14,
+      }),
+      true
+    );
+    this.matRightShell = this._regMat(
+      new THREE.MeshStandardMaterial({
+        color: 0x263549,
+        roughness: 0.52,
+        metalness: 0.16,
+      }),
+      true
+    );
+    this.matCoverPetg = this._regMat(
+      new THREE.MeshStandardMaterial({
+        color: 0xd8e0ea,
+        roughness: 0.42,
+        metalness: 0.12,
+      }),
+      true
+    );
+    // Deep violet accent for active PLA lock/latch rockers
+    this.matLatch = this._regMat(
+      new THREE.MeshStandardMaterial({
+        color: 0x7c3aed,
+        emissive: 0x2e1065,
+        emissiveIntensity: 0.35,
+        roughness: 0.32,
+        metalness: 0.16,
+      }),
+      false
+    );
+    // Crisp teal-mint 95A TPU ring for Tab 3 (high contrast against dark shell & light cover)
+    this.matTpu = this._regMat(
+      new THREE.MeshStandardMaterial({
+        color: 0x14b8a6,
+        emissive: 0x042f2e,
+        emissiveIntensity: 0.25,
+        roughness: 0.44,
+        metalness: 0.06,
+      }),
+      false
+    );
+    // Metallic hinge pin along (x=0, z=7.0)
+    this.matPin = this._regMat(
+      new THREE.MeshStandardMaterial({
+        color: 0xdbe4f0,
+        roughness: 0.22,
+        metalness: 0.88,
+      }),
+      false
+    );
+
+    const mkCutMat = (color, emissive, emissiveIntensity = 0.36) =>
+      this._regMat(
+        new THREE.MeshStandardMaterial({
+          color,
+          emissive,
+          emissiveIntensity,
+          roughness: 0.84,
+          metalness: 0.0,
+          side: THREE.BackSide,
+        }),
+        false
+      );
+    this.matCutLeft = mkCutMat(0x64748b, 0x334155, 0.42);
+    this.matCutRight = mkCutMat(0x475569, 0x1e293b, 0.42);
+    this.matCutCover = mkCutMat(0x94a3b8, 0x475569, 0.40);
+    this.matCutLatch = mkCutMat(0x8b5cf6, 0x4c1d95, 0.34);
+    this.matCutTpu = mkCutMat(0x14b8a6, 0x0f766e, 0.30);
+    this.matCutPin = mkCutMat(0xe2e8f0, 0x94a3b8, 0.45);
+  }
+
+  _roleMats(role) {
+    switch (role) {
+      case "leftShell":
+        return { mat: this.matLeftShell, cutMat: this.matCutLeft, isPetg: true };
+      case "rightShell":
+        return { mat: this.matRightShell, cutMat: this.matCutRight, isPetg: true };
+      case "coverPetg":
+        return { mat: this.matCoverPetg, cutMat: this.matCutCover, isPetg: true };
+      case "latch":
+        return { mat: this.matLatch, cutMat: this.matCutLatch, isPetg: false };
+      case "tpu":
+        return { mat: this.matTpu, cutMat: this.matCutTpu, isPetg: false };
+      default:
+        return { mat: this.matLeftShell, cutMat: this.matCutLeft, isPetg: true };
+    }
+  }
+
+  _buildAllAssemblies() {
+    for (const [id, spec] of Object.entries(MECHANISMS)) {
+      // CAD root: (cadX right, cadY rear, cadZ up) -> R_x(-90 deg) maps to Three.js Y-up
+      const root = new THREE.Group();
+      root.rotation.x = -Math.PI / 2;
+      root.position.set(0, 0, spec.yCenter);
+      root.visible = id === this.activeTabId;
+      this.scene.add(root);
+
+      const handles = { root, parts: {} };
+      if (spec.kind === "hinge") {
+        // Exact hinge pivots at (x=0, z=hingeZ=7.0)
+        const hingePivotL = new THREE.Group();
+        hingePivotL.position.set(0, 0, spec.hingeZ);
+        root.add(hingePivotL);
+
+        const leftInner = new THREE.Group();
+        leftInner.position.set(0, 0, -spec.hingeZ);
+        hingePivotL.add(leftInner);
+
+        const hingePivotR = new THREE.Group();
+        hingePivotR.position.set(0, 0, spec.hingeZ);
+        root.add(hingePivotR);
+
+        const rightInner = new THREE.Group();
+        rightInner.position.set(0, 0, -spec.hingeZ);
+        hingePivotR.add(rightInner);
+
+        // Rocker / lever mounts to Left half and pivots about its exact CAD pivot!
+        const latchPivot = new THREE.Group();
+        latchPivot.position.set(spec.pivot.x, spec.pivot.y, spec.pivot.z);
+        leftInner.add(latchPivot);
+
+        const latchInner = new THREE.Group();
+        latchInner.position.set(-spec.pivot.x, -spec.pivot.y, -spec.pivot.z);
+        latchPivot.add(latchInner);
+
+        // Visual Ø1.75 mm hinge pin cylinder centered strictly on (x=0, z=7.0)
+        const pinLen = spec.pinY1 - spec.pinY0;
+        const pinGeo = new THREE.CylinderGeometry(spec.pinD / 2, spec.pinD / 2, pinLen, 28);
+        const pinMesh = new THREE.Mesh(pinGeo, this.matPin);
+        pinMesh.position.set(0, (spec.pinY0 + spec.pinY1) / 2, spec.hingeZ);
+        pinMesh.castShadow = true;
+        const pinCut = new THREE.Mesh(pinGeo, this.matCutPin);
+        pinCut.userData.isPetg = false;
+        pinCut.visible = false;
+        pinCut.renderOrder = 1;
+        pinMesh.add(pinCut);
+        this.cutMeshes.push(pinCut);
+        root.add(pinMesh);
+
+        handles.hingePivotL = hingePivotL;
+        handles.hingePivotR = hingePivotR;
+        handles.leftInner = leftInner;
+        handles.rightInner = rightInner;
+        handles.latchPivot = latchPivot;
+        handles.latchInner = latchInner;
+        handles.pinMesh = pinMesh;
+      } else {
+        const shellGrp = new THREE.Group();
+        const coverGrp = new THREE.Group();
+        root.add(shellGrp, coverGrp);
+        handles.shellGrp = shellGrp;
+        handles.coverGrp = coverGrp;
+      }
+
+      this.tabRoots.set(id, handles);
+      this.state.partVisible[id] = {};
+      for (const p of spec.parts) {
+        this.state.partVisible[id][p.key] = true;
+      }
+    }
+  }
+
+  _loadAllStls() {
+    const loader = new STLLoader();
+    const banner = document.getElementById("loadingBanner");
+    const jobs = [];
+    for (const [tabId, spec] of Object.entries(MECHANISMS)) {
+      for (const part of spec.parts) {
+        jobs.push({ tabId, spec, part });
+      }
+    }
+    let done = 0;
+    const total = jobs.length;
+
+    const finishOne = () => {
+      done += 1;
+      banner.textContent = `Loading mechanism STLs (${done}/${total})…`;
+      if (done === total) {
+        if (this.failedUrls.length === 0) {
+          this.ready = true;
+          banner.classList.add("hidden");
+        } else {
+          banner.textContent = `Failed loading ${this.failedUrls.length} STL(s)`;
+        }
+        this.selectTab(this.activeTabId, false);
+      }
+    };
+
+    for (const { tabId, spec, part } of jobs) {
+      loader.load(
+        part.url,
+        (geo) => {
+          geo.computeVertexNormals();
+          geo.computeBoundingBox();
+          geo.computeBoundingSphere();
+
+          const { mat, cutMat, isPetg } = this._roleMats(part.role);
+          const mesh = new THREE.Mesh(geo, mat);
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+
+          if (cutMat) {
+            const cutMesh = new THREE.Mesh(geo, cutMat);
+            cutMesh.userData.isPetg = isPetg;
+            cutMesh.visible = false;
+            cutMesh.renderOrder = 1;
+            mesh.add(cutMesh);
+            this.cutMeshes.push(cutMesh);
+          }
+
+          const h = this.tabRoots.get(tabId);
+          if (spec.kind === "hinge") {
+            if (part.role === "leftShell") h.leftInner.add(mesh);
+            else if (part.role === "rightShell") h.rightInner.add(mesh);
+            else h.latchInner.add(mesh);
+          } else {
+            if (part.role === "leftShell") h.shellGrp.add(mesh);
+            else h.coverGrp.add(mesh);
+          }
+          h.parts[part.key] = mesh;
+          finishOne();
+        },
+        undefined,
+        (err) => {
+          console.error(`Failed to load STL ${part.url}:`, err);
+          this.failedUrls.push(part.url);
+          finishOne();
+        }
+      );
+    }
+  }
+
+  selectTab(tabId, animateCam = false) {
+    if (!MECHANISMS[tabId]) return;
+    this.activeTabId = tabId;
+    const spec = MECHANISMS[tabId];
+
+    for (const [id, h] of this.tabRoots.entries()) {
+      h.root.visible = id === tabId;
+    }
+
+    // Update top tab active states
+    document.querySelectorAll(".tab-btn").forEach((b) => {
+      const active = b.dataset.tab === tabId;
+      b.classList.toggle("active", active);
+      b.setAttribute("aria-selected", active ? "true" : "false");
+    });
+
+    // Reset kinematics cleanly for the selected mechanism
+    this.state.playing = false;
+    this.state.cycleU = 0;
+    this.state.unlockPct = 0;
+    this.state.foldDeg = 0;
+    this.state.liftMm = 0;
+    this.state.sliceAxis = "off";
+    this.state.sliceFlip = false;
+    this.state.slicePos = spec.sliceRanges.y[2];
+
+    // Update grid/floor elevation
+    this.gridHelper.position.y = spec.gridY;
+    this.floorMesh.position.y = spec.gridY - 0.04;
+
+    this._rebuildTabUI(spec);
+    this._applyKinematics();
+    this._applyXray();
+    this._applySlice();
+    this._syncPlayUI();
+    this.applyPreset(spec.presets[0].id, animateCam);
+  }
+
+  _rebuildTabUI(spec) {
+    // Description & notes
+    document.getElementById("hudDesc").textContent = spec.description;
+    document.getElementById("specNotes").innerHTML = spec.notes;
+
+    // Legend bar
+    const legendBar = document.getElementById("legendBar");
+    legendBar.innerHTML = spec.legend
+      .map(
+        (item) =>
+          `<span class="swatch-item"><span class="swatch" style="background:${item.color}"></span>${item.label}</span>`
+      )
+      .join("");
+
+    // Presets
+    const presetGrid = document.getElementById("presetGrid");
+    presetGrid.innerHTML = spec.presets
+      .map(
+        (p, idx) =>
+          `<button class="chip${idx === 0 ? " solid-active" : ""}" data-preset="${p.id}">${p.label}</button>`
+      )
+      .join("");
+    presetGrid.querySelectorAll("[data-preset]").forEach((btn) => {
+      btn.addEventListener("click", () => this.applyPreset(btn.dataset.preset, true));
+    });
+
+    // Parts visibility chips
+    const partsGrid = document.getElementById("partsGrid");
+    partsGrid.innerHTML = spec.parts
+      .map((p) => {
+        const vis = this.state.partVisible[spec.id][p.key] !== false;
+        return `<button class="chip${vis ? " active" : ""}" data-part-key="${p.key}" aria-pressed="${vis}">${p.label}</button>`;
+      })
+      .join("");
+    partsGrid.querySelectorAll("[data-part-key]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const k = btn.dataset.partKey;
+        const cur = this.state.partVisible[spec.id][k] !== false;
+        this.setPartVisible(spec.id, k, !cur);
+      });
+    });
+
+    // Toggle hinge vs cover slider groups
+    const isHinge = spec.kind === "hinge";
+    document.getElementById("ctrlLockWrap").style.display = isHinge ? "" : "none";
+    document.getElementById("ctrlFoldWrap").style.display = isHinge ? "" : "none";
+    document.getElementById("ctrlLiftWrap").style.display = isHinge ? "none" : "";
+    document.getElementById("hudMetric2Sep").style.display = isHinge ? "" : "none";
+    document.getElementById("hudMetric2Wrap").style.display = isHinge ? "" : "none";
+    document.getElementById("hudMetric1Label").textContent = isHinge
+      ? spec.id === "u_rocker" ? "U-Lever" : "Seesaw"
+      : "Cover Lift";
+    document.getElementById("lockSliderLabel").textContent =
+      spec.id === "u_rocker" ? "U-Lever Unlock (0→40°)" : "Seesaw Unlock (0→−9°)";
+
+    this._syncHighlightSectionBtn();
+  }
+
+  setPartVisible(tabId, partKey, visible) {
+    const val = Boolean(visible);
+    this.state.partVisible[tabId][partKey] = val;
+    const h = this.tabRoots.get(tabId);
+    if (h && h.parts[partKey]) {
+      h.parts[partKey].visible = val;
+    }
+    const btn = document.querySelector(`#partsGrid [data-part-key="${partKey}"]`);
+    if (btn) {
+      btn.classList.toggle("active", val);
+      btn.setAttribute("aria-pressed", val ? "true" : "false");
+    }
+  }
+
+  applyPreset(presetId, animate = true) {
+    const spec = MECHANISMS[this.activeTabId];
+    const preset = spec.presets.find((p) => p.id === presetId) || spec.presets[0];
+    this.state.activePreset = preset.id;
+
+    document.querySelectorAll("#presetGrid [data-preset]").forEach((b) => {
+      b.classList.toggle("solid-active", b.dataset.preset === preset.id);
+    });
+
+    if (preset.pose) {
+      this.state.playing = false;
+      if (typeof preset.pose.unlockPct === "number") this.state.unlockPct = preset.pose.unlockPct;
+      if (typeof preset.pose.foldDeg === "number") this.state.foldDeg = preset.pose.foldDeg;
+      if (typeof preset.pose.liftMm === "number") this.state.liftMm = preset.pose.liftMm;
+      this._applyKinematics();
+      this._syncPlayUI();
+    } else if (spec.kind === "hinge" && this.state.foldDeg > 0 && preset.id !== "folded") {
+      // Return to flat pose when inspecting flat sections
+      this.state.playing = false;
+      this.state.foldDeg = 0;
+      this._applyKinematics();
+      this._syncPlayUI();
+    }
+
+    if (preset.slice) {
+      this.setSlice(preset.slice.axis, preset.slice.pos, preset.slice.flip ?? false);
+    }
+
+    const endPos = new THREE.Vector3(...preset.cam.pos);
+    const endTgt = new THREE.Vector3(...preset.cam.target);
+    // Slightly widen distance on portrait mobile/iPad so presets stay cleanly framed
+    const aspect = Math.max(0.4, this.host.clientWidth / Math.max(1, this.host.clientHeight));
+    if (aspect < 0.95) {
+      const scale = Math.min(1.55, 1.04 / aspect);
+      endPos.sub(endTgt).multiplyScalar(scale).add(endTgt);
+    }
+
+    if (!animate) {
+      this.camera.position.copy(endPos);
+      this.controls.target.copy(endTgt);
+      this.controls.update();
+      this.camLerp = null;
+    } else {
+      this.camLerp = {
+        startPos: this.camera.position.clone(),
+        endPos,
+        startTgt: this.controls.target.clone(),
+        endTgt,
+        t: 0,
+      };
+    }
+  }
+
+  setSlice(axis, posMm = undefined, flip = this.state.sliceFlip) {
+    const spec = MECHANISMS[this.activeTabId];
+    this.state.sliceAxis = axis;
+    this.state.sliceFlip = Boolean(flip);
+
+    const slider = document.getElementById("sliceSlider");
+    const sliderRow = document.getElementById("sliceSliderRow");
+    const readout = document.getElementById("sliceReadout");
+    const flipBtn = document.getElementById("btnSliceFlip");
+
+    document.querySelectorAll("#sliceAxisGrid [data-slice-axis]").forEach((b) => {
+      b.classList.toggle("solid-active", b.dataset.sliceAxis === axis);
+    });
+    flipBtn.classList.toggle("active", this.state.sliceFlip);
+    flipBtn.setAttribute("aria-pressed", this.state.sliceFlip ? "true" : "false");
+
+    if (axis !== "off") {
+      const [mn, mx, defVal] = spec.sliceRanges[axis];
+      slider.min = String(mn);
+      slider.max = String(mx);
+      slider.step = "0.1";
+      if (typeof posMm === "number" && !Number.isNaN(posMm)) {
+        this.state.slicePos = Math.max(mn, Math.min(mx, posMm));
+      } else {
+        this.state.slicePos = defVal;
+      }
+      slider.value = String(this.state.slicePos);
+      sliderRow.style.display = "flex";
+      readout.textContent = `${axis.toUpperCase()} = ${this.state.slicePos.toFixed(2)} mm${this.state.sliceFlip ? " (Flip)" : ""}`;
+    } else {
+      sliderRow.style.display = "none";
+      readout.textContent = "Off";
+    }
+
+    this._applySlice();
+    this._syncHighlightSectionBtn();
+  }
+
+  _applySlice() {
+    const spec = MECHANISMS[this.activeTabId];
+    const axis = this.state.sliceAxis;
+    const isOff = axis === "off";
+
+    for (const cm of this.cutMeshes) {
+      cm.visible = !isOff && !(this.state.xray && cm.userData.isPetg);
+    }
+
+    if (isOff) {
+      for (const m of this.materials) {
+        m.clippingPlanes = [];
+        m.needsUpdate = true;
+      }
+      this.sliceViz.visible = false;
+      return;
+    }
+
+    // CAD -> World: wx = cadX, wy = cadZ, wz = yCenter - cadY
+    const p = this.state.slicePos;
+    const sign = this.state.sliceFlip ? -1 : 1;
+    const [vw, vh] = spec.sliceVizSize;
+    this.sliceViz.scale.set(vw, vh, 1);
+
+    if (axis === "x") {
+      // Default (flip=false): keep cadX <= p so +X camera looks into the cut face
+      this.clipPlane.set(new THREE.Vector3(-1 * sign, 0, 0), p * sign);
+      this.sliceViz.rotation.set(0, Math.PI / 2, 0);
+      this.sliceViz.position.set(p, 4.5, 0);
+    } else if (axis === "y") {
+      // Default (flip=false): keep cadY >= p <=> wz <= yCenter - p so +Z front camera looks straight into X-Z section
+      const wz = spec.yCenter - p;
+      this.clipPlane.set(new THREE.Vector3(0, 0, -1 * sign), wz * sign);
+      this.sliceViz.rotation.set(0, 0, 0);
+      this.sliceViz.position.set(0, 4.5, wz);
+    } else if (axis === "z") {
+      // Default (flip=false): keep cadZ <= p <=> wy <= p
+      this.clipPlane.set(new THREE.Vector3(0, -1 * sign, 0), p * sign);
+      this.sliceViz.rotation.set(Math.PI / 2, 0, 0);
+      this.sliceViz.position.set(0, p, 0);
+    }
+
+    for (const m of this.materials) {
+      m.clippingPlanes = [this.clipPlane];
+      m.needsUpdate = true;
+    }
+    this.sliceViz.visible = true;
+  }
+
+  setXRay(enabled) {
+    this.state.xray = Boolean(enabled);
+    const btn = document.getElementById("btnXray");
+    btn.classList.toggle("active", this.state.xray);
+    btn.setAttribute("aria-pressed", this.state.xray ? "true" : "false");
+    this._applyXray();
+  }
+
+  _applyXray() {
+    const on = this.state.xray;
+    for (const mat of this.xrayMaterials) {
+      mat.transparent = on;
+      mat.opacity = on ? 0.22 : 1.0;
+      mat.depthWrite = !on;
+      mat.needsUpdate = true;
+    }
+    const sliceOn = this.state.sliceAxis !== "off";
+    for (const cm of this.cutMeshes) {
+      cm.visible = sliceOn && !(on && cm.userData.isPetg);
+    }
+  }
+
+  _syncHighlightSectionBtn() {
+    const btn = document.getElementById("btnV6HighlightSection");
+    if (!btn) return;
+    const active = this.activeTabId === "v6_cover" && this.state.sliceAxis !== "off";
+    btn.classList.toggle("teal-active", active);
+    btn.textContent = active ? "Cross-Section Active (Tap to Clear)" : "Highlight Cross-Section";
+  }
+
+  _applyKinematics(overridePhase = null, overrideTone = null) {
+    const spec = MECHANISMS[this.activeTabId];
+    const h = this.tabRoots.get(this.activeTabId);
+    if (!h) return;
+
+    const phaseEl = document.getElementById("hudPhase");
+    const m1El = document.getElementById("hudMetric1Val");
+    const m2El = document.getElementById("hudMetric2Val");
+
+    if (spec.kind === "hinge") {
+      const unlockFrac = Math.max(0, Math.min(1, this.state.unlockPct / 100));
+      const unlockDegSigned = spec.unlockSign * unlockFrac * spec.unlockMaxDeg;
+      const unlockRad = unlockDegSigned * DEG2RAD;
+      const foldDeg = Math.max(0, Math.min(180, this.state.foldDeg));
+      const halfFoldRad = (foldDeg * DEG2RAD) / 2;
+
+      h.hingePivotL.rotation.y = +halfFoldRad;
+      h.hingePivotR.rotation.y = -halfFoldRad;
+      h.latchPivot.rotation.set(0, 0, 0);
+      h.latchPivot.rotation[spec.unlockAxis] = unlockRad;
+
+      const dispDeg = spec.id === "u_rocker"
+        ? `${(unlockFrac * spec.unlockMaxDeg).toFixed(1)}° CW`
+        : `${(-unlockFrac * spec.unlockMaxDeg).toFixed(1)}°`;
+      m1El.textContent = dispDeg;
+      m2El.textContent = `${foldDeg.toFixed(1)}°`;
+      document.getElementById("lockSlider").value = String(this.state.unlockPct);
+      document.getElementById("lockSliderVal").textContent = `${Math.round(this.state.unlockPct)}% (${dispDeg})`;
+      document.getElementById("foldSlider").value = String(foldDeg);
+      document.getElementById("foldSliderVal").textContent = `${foldDeg.toFixed(1)}°`;
+
+      let phase = overridePhase;
+      let tone = overrideTone;
+      if (!phase) {
+        if (foldDeg > 1.0 && unlockFrac < 0.92) {
+          phase = "INTERLOCK WARNING — unlock lever before folding";
+          tone = "warn";
+        } else if (foldDeg >= 178) {
+          phase = spec.id === "u_rocker" ? "FOLDED 180° — captive lever stowed" : "FOLDED 180° — 0.00 mm protrusion";
+          tone = "locked";
+        } else if (foldDeg > 1.0) {
+          phase = `FOLDING — ${foldDeg.toFixed(0)}° around hinge pin`;
+          tone = "moving";
+        } else if (unlockFrac >= 0.98) {
+          phase = spec.id === "u_rocker" ? "UNLOCKED — 40° CW clear to fold" : "UNLOCKED — −9.0° clear to fold";
+          tone = "moving";
+        } else if (unlockFrac > 0.02) {
+          phase = spec.id === "u_rocker" ? `UNLOCKING — lever tilting ${(unlockFrac * 40).toFixed(0)}°` : `UNLOCKING — seesaw tilting −${(unlockFrac * 9).toFixed(1)}°`;
+          tone = "moving";
+        } else {
+          phase = spec.id === "u_rocker" ? "LOCKED — zero-gap hold" : "LOCKED — tandem dual keepers engaged";
+          tone = "locked";
+        }
+      }
+      phaseEl.textContent = phase;
+      phaseEl.className = `phase-badge ${tone || "locked"}`;
+    } else {
+      const lift = Math.max(0, Math.min(12, this.state.liftMm));
+      h.coverGrp.position.set(0, 0, lift);
+      m1El.textContent = `${lift.toFixed(1)} mm`;
+      document.getElementById("liftSlider").value = String(lift);
+      document.getElementById("liftSliderVal").textContent = `${lift.toFixed(1)} mm`;
+
+      let phase = overridePhase;
+      let tone = overrideTone;
+      if (!phase) {
+        if (lift <= 0.05) {
+          phase = "SEATED FLUSH (0.0 mm) — 360° nub locked";
+          tone = "locked";
+        } else if (lift < 2.8) {
+          phase = `ENGAGING (+${lift.toFixed(1)} mm) — TPU nub at catch ridge`;
+          tone = "moving";
+        } else {
+          phase = `RAISED (+${lift.toFixed(1)} mm) — cover clear of groove`;
+          tone = "moving";
+        }
+      }
+      phaseEl.textContent = phase;
+      phaseEl.className = `phase-badge ${tone || "locked"}`;
+    }
+  }
+
+  setCycleU(u) {
+    this.state.cycleU = Math.max(0, Math.min(1, u));
+    const spec = MECHANISMS[this.activeTabId];
+    const sample = evalTimeline(spec.timeline, this.state.cycleU);
+    if (spec.kind === "hinge") {
+      this.state.unlockPct = sample.unlockPct;
+      this.state.foldDeg = sample.foldDeg;
+    } else {
+      this.state.liftMm = sample.liftMm;
+    }
+    this._applyKinematics(sample.phase, sample.tone);
+    this._syncPlayUI();
+  }
+
+  setPlaying(play) {
+    this.state.playing = Boolean(play);
+    if (this.state.playing && this.state.cycleU >= 0.999) {
+      this.state.cycleU = 0;
+    }
+    this._syncPlayUI();
+  }
+
+  _syncPlayUI() {
+    const btn = document.getElementById("btnPlay");
+    btn.textContent = this.state.playing ? "⏸ Pause" : "▶ Play";
+    document.getElementById("cycleSlider").value = String(Math.round(this.state.cycleU * 1000));
+    document.getElementById("cyclePct").textContent = `${Math.round(this.state.cycleU * 100)}%`;
+  }
+
+  _bindUI() {
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => this.selectTab(btn.dataset.tab, false));
+    });
+
+    document.getElementById("btnPlay").addEventListener("click", () => {
+      this.setPlaying(!this.state.playing);
+    });
+
+    document.getElementById("cycleSlider").addEventListener("input", (e) => {
+      this.state.playing = false;
+      this.setCycleU(Number(e.target.value) / 1000);
+    });
+
+    document.getElementById("lockSlider").addEventListener("input", (e) => {
+      this.state.playing = false;
+      this.state.unlockPct = Number(e.target.value);
+      this._applyKinematics();
+      this._syncPlayUI();
+    });
+    document.getElementById("btnLockZero").addEventListener("click", () => {
+      this.state.playing = false;
+      this.state.unlockPct = 0;
+      this._applyKinematics();
+      this._syncPlayUI();
+    });
+    document.getElementById("btnLockFull").addEventListener("click", () => {
+      this.state.playing = false;
+      this.state.unlockPct = 100;
+      this._applyKinematics();
+      this._syncPlayUI();
+    });
+
+    document.getElementById("foldSlider").addEventListener("input", (e) => {
+      this.state.playing = false;
+      this.state.foldDeg = Number(e.target.value);
+      this._applyKinematics();
+      this._syncPlayUI();
+    });
+    document.getElementById("btnFold0").addEventListener("click", () => {
+      this.state.playing = false;
+      this.state.foldDeg = 0;
+      this._applyKinematics();
+      this._syncPlayUI();
+    });
+    document.getElementById("btnFold180").addEventListener("click", () => {
+      this.state.playing = false;
+      this.state.unlockPct = 100;
+      this.state.foldDeg = 180;
+      this._applyKinematics();
+      this._syncPlayUI();
+    });
+
+    document.getElementById("liftSlider").addEventListener("input", (e) => {
+      this.state.playing = false;
+      this.state.liftMm = Number(e.target.value);
+      this._applyKinematics();
+      this._syncPlayUI();
+    });
+    document.getElementById("btnLift0").addEventListener("click", () => {
+      this.state.playing = false;
+      this.state.liftMm = 0;
+      this._applyKinematics();
+      this._syncPlayUI();
+    });
+    document.getElementById("btnLift6").addEventListener("click", () => {
+      this.state.playing = false;
+      this.state.liftMm = 6.0;
+      this._applyKinematics();
+      this._syncPlayUI();
+    });
+
+    document.getElementById("btnV6HighlightSection").addEventListener("click", () => {
+      if (this.state.sliceAxis === "off") {
+        this.applyPreset("mid_edge", true);
+      } else {
+        this.applyPreset("iso", true);
+      }
+    });
+
+    document.querySelectorAll("#sliceAxisGrid [data-slice-axis]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        this.setSlice(btn.dataset.sliceAxis);
+      });
+    });
+    document.getElementById("sliceSlider").addEventListener("input", (e) => {
+      this.setSlice(this.state.sliceAxis, Number(e.target.value), this.state.sliceFlip);
+    });
+    document.getElementById("btnSliceFlip").addEventListener("click", () => {
+      this.setSlice(this.state.sliceAxis, this.state.slicePos, !this.state.sliceFlip);
+    });
+
+    document.getElementById("btnXray").addEventListener("click", () => {
+      this.setXRay(!this.state.xray);
+    });
+
+    const btnLoop = document.getElementById("btnLoop");
+    btnLoop.addEventListener("click", () => {
+      this.state.loop = !this.state.loop;
+      btnLoop.classList.toggle("active", this.state.loop);
+      btnLoop.setAttribute("aria-pressed", this.state.loop ? "true" : "false");
+      btnLoop.textContent = this.state.loop ? "Loop: On" : "Loop: Off";
+    });
+
+    document.querySelectorAll("#speedGrid [data-speed]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        this.state.speed = Number(btn.dataset.speed) || 1;
+        document.querySelectorAll("#speedGrid [data-speed]").forEach((b) => {
+          b.classList.toggle("solid-active", b === btn);
+        });
+      });
+    });
+
+    document.getElementById("btnReset").addEventListener("click", () => {
+      this.setXRay(false);
+      for (const p of MECHANISMS[this.activeTabId].parts) {
+        this.setPartVisible(this.activeTabId, p.key, true);
+      }
+      this.selectTab(this.activeTabId, true);
+    });
+
+    // Desktop inspector toggle & mobile bottom sheet
+    const inspector = document.getElementById("inspector");
+    const btnToggle = document.getElementById("btnToggleInspector");
+    const btnMobile = document.getElementById("btnMobileSheet");
+    const sheetHead = document.getElementById("sheetHead");
+
+    btnToggle.addEventListener("click", () => {
+      const hidden = inspector.classList.toggle("desktop-hidden");
+      btnToggle.classList.toggle("active", !hidden);
+    });
+    const toggleMobileSheet = () => {
+      const open = inspector.classList.toggle("mobile-open");
+      btnMobile.textContent = open ? "Controls ▼" : "Controls ▲";
+    };
+    btnMobile.addEventListener("click", toggleMobileSheet);
+    sheetHead.addEventListener("click", toggleMobileSheet);
+
+    // Keyboard shortcuts
+    window.addEventListener("keydown", (e) => {
+      if (e.target && ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)) return;
+      if (e.code === "Space") {
+        e.preventDefault();
+        this.setPlaying(!this.state.playing);
+      } else if (e.key === "1") {
+        this.selectTab("u_rocker", false);
+      } else if (e.key === "2") {
+        this.selectTab("v10_seesaw", false);
+      } else if (e.key === "3") {
+        this.selectTab("v6_cover", false);
+      } else if (e.key.toLowerCase() === "x") {
+        this.setXRay(!this.state.xray);
+      }
+    });
+  }
+
+  _resize() {
+    const w = Math.max(1, this.host.clientWidth);
+    const h = Math.max(1, this.host.clientHeight);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setSize(w, h);
+  }
+
+  _animate() {
+    requestAnimationFrame(() => this._animate());
+    const now = performance.now();
+    const dt = Math.min(0.05, (now - this._lastTime) / 1000);
+    this._lastTime = now;
+
+    if (this.state.playing && this.ready) {
+      const spec = MECHANISMS[this.activeTabId];
+      const totalDur = spec.timeline.reduce((acc, s) => acc + s.dur, 0);
+      let nextU = this.state.cycleU + (dt * this.state.speed) / totalDur;
+      if (nextU >= 1.0) {
+        if (this.state.loop) {
+          nextU %= 1.0;
+        } else {
+          nextU = 1.0;
+          this.state.playing = false;
+        }
+      }
+      this.setCycleU(nextU);
+    }
+
+    if (this.camLerp) {
+      this.camLerp.t = Math.min(1, this.camLerp.t + dt * 3.4);
+      const s = smoothstep(this.camLerp.t);
+      this.camera.position.lerpVectors(this.camLerp.startPos, this.camLerp.endPos, s);
+      this.controls.target.lerpVectors(this.camLerp.startTgt, this.camLerp.endTgt, s);
+      if (this.camLerp.t >= 1) this.camLerp = null;
+    }
+
+    this.controls.update();
+    // Keep studio floor grid hidden when inspecting from underneath so grid lines never cross the mechanism
+    const showGrid = this.camera.position.y >= this.gridHelper.position.y + 0.5;
+    this.gridHelper.visible = showGrid;
+    this.floorMesh.visible = showGrid;
+    this.renderer.render(this.scene, this.camera);
+  }
+}
+
+const app = new MechanismLabApp();
+window.WIP_LAB = app;
+</script>
+</body>
+</html>
