@@ -10,6 +10,7 @@ from pathlib import Path
 
 import manifold3d
 import numpy as np
+import shapely
 import trimesh
 from shapely import affinity
 from shapely.geometry import Point, Polygon
@@ -26,6 +27,16 @@ TOL = 0.15             # printed parts may come out this much fat on every face
 OVERLAP_EPS = 1e-3     # mm^3 of mesh-faceting noise accepted as "no overlap"
 SEARCH = 2.0           # min_gap search radius; reported gaps saturate here
 PCB_TOP = FLOOR_T + PCB_T
+TPU_BASE_Z = 5.25      # Bottom of TPU keycover outer perimeter wall
+TPU_CEIL_Z = 6.36      # Underside plunger boss & trough ceiling (+0.210 mm over 6.15 mm caps)
+TPU_TOP_Z = 6.86       # Exterior TPU bellows crest height (+0.280 mm / +0.140 mm per side folded clearance to SLAB_H=7.00)
+TPU_DOME_H = round(TPU_TOP_Z - TPU_BASE_Z, 4)  # 1.61 mm
+TPU_WAVE0_R = 4.27     # Wave-0 45-deg V-groove apex radius (3.55 + 0.5 * 1.44)
+TPU_WAVE1_R = 5.71     # Wave-1 45-deg V-groove apex radius (3.55 + 1.5 * 1.44)
+TPU_PERIM_APEX_IN = 0.79  # Perimeter edge-relief V-groove apex offset inward from outer wall (0.45 + 0.34)
+TPU_BOSS_Z_MAX = 6.39  # Max allowed plunger boss bottom Z (nominal 6.36 mm)
+TPU_BOSS_MIN_T = 0.50  # Min allowed plunger boss thickness (nominal 0.500 mm)
+TPU_TROUGH_MIN_T = 0.155  # Min allowed 2x0.08 mm trough roof thickness (nominal 0.160 mm)
 FOLDED_MAX = 14.0      # folded shell stack target
 # 0 and 180 deg are the stops where the halves are meant to meet.
 SWEEP_ANGLES = (0, 15, 30, 45, 60, 75, 90, 105, 120, 135, 150, 165, 177, 179, 180)
@@ -348,7 +359,12 @@ def _full_xy_shadow(mesh, z_min):
     mask = tris[:, :, 2].max(axis=1) >= z_min
     polys = [Polygon(t) for t in tris[mask][:, :, :2]]
     polys = [p for p in polys if p.is_valid and p.area > 1e-10]
-    return unary_union(polys).buffer(0) if polys else Polygon()
+    if not polys:
+        return Polygon()
+    try:
+        return unary_union(polys).buffer(0)
+    except shapely.errors.GEOSException:
+        return shapely.union_all(polys, grid_size=1e-5).buffer(0)
 
 
 def verify_alpha_thumb_divider(side, shell_mesh, cover_mesh, keycover_mesh, min_divider_w=3.00):
@@ -394,6 +410,151 @@ def verify_alpha_thumb_divider(side, shell_mesh, cover_mesh, keycover_mesh, min_
     )
 
 
+def verify_keycover_bellows(side, board, keycover_mesh):
+    """Verify 2-wave 45-deg circular bellows, central plunger bosses, perimeter relief wave,
+    unbroken >= 0.155 mm roof across all azimuths, zero degenerates, and folded Z <= 6.86 mm."""
+    try:
+        import rtree  # noqa: F401
+    except ImportError as exc:
+        raise ImportError(
+            "verify_keycover_bellows requires 'rtree' for trimesh raycasting; "
+            "install with: python3 -m pip install rtree"
+        ) from exc
+
+    degen = int((keycover_mesh.area_faces < 1e-10).sum())
+    if degen > 0:
+        fail(f"{side} TPU keycover has {degen} degenerate triangle(s)")
+    z_max = float(keycover_mesh.bounds[1][2])
+    if z_max > TPU_TOP_Z + 1e-3:
+        fail(f"{side} TPU keycover top z={z_max:.4f} mm exceeds {TPU_TOP_Z:.2f} mm folded envelope")
+    if z_max < TPU_TOP_Z - 0.02:
+        fail(f"{side} TPU keycover top z={z_max:.4f} mm is recessed below expected {TPU_TOP_Z:.2f} mm bed-flat crests")
+
+    # Multi-azimuth vertical raycasts over all 31 keys per half:
+    #   - center (r=0): central plunger boss bottom <= 6.39 mm & thickness >= 0.50 mm
+    #   - Wave 0 (r=4.27 mm) and Wave 1 (r=5.71 mm) at 72 uniform azimuths (5-deg spacing):
+    #     0 pinholes, V-groove apex <= TPU_TOP_Z - 0.28 mm, trough roof >= 0.155 mm
+    #   - Perimeter edge-relief wave (A1, 0.79 mm inward from outer top wall, 0.5 mm spacing):
+    #     0 pinholes, V-groove apex <= TPU_TOP_Z - 0.28 mm, trough roof >= 0.155 mm
+    key_fps = [f for f in board["fps"] if "CPG1316" in f["name"]]
+    azimuths = np.linspace(0.0, 2.0 * np.pi, 72, endpoint=False)
+    n_az = len(azimuths)
+    rays_per_key = 1 + 2 * n_az
+
+    origins = []
+    for f in key_fps:
+        cx, cy = float(f["ex"]), float(f["ey"])
+        origins.append([cx, cy, 8.0])
+        for r_wave in (TPU_WAVE0_R, TPU_WAVE1_R):
+            for ang in azimuths:
+                origins.append([cx + r_wave * float(np.cos(ang)), cy + r_wave * float(np.sin(ang)), 8.0])
+
+    # Sample perimeter edge-relief wave apex along outer keywell loops at z_world = TPU_TOP_Z - 0.02 mm.
+    perim_pts = []
+    sec = keycover_mesh.section(plane_origin=[0.0, 0.0, TPU_TOP_Z - 0.02], plane_normal=[0.0, 0.0, 1.0])
+    if sec is not None:
+        p2d, to3d = sec.to_2D()
+        mat = [to3d[0, 0], to3d[0, 1], to3d[1, 0], to3d[1, 1], to3d[0, 3], to3d[1, 3]]
+        outer_shells = []
+        for p in p2d.polygons_full:
+            ext_poly = Polygon(affinity.affine_transform(p, mat).exterior).buffer(0)
+            if ext_poly.area > 500.0:
+                outer_shells.append(ext_poly)
+        if outer_shells:
+            outer_u = unary_union(outer_shells).buffer(0)
+            inset = outer_u.buffer(-TPU_PERIM_APEX_IN)
+            inset_polys = list(inset.geoms) if hasattr(inset, "geoms") else ([inset] if not inset.is_empty else [])
+            for poly in inset_polys:
+                ring = poly.exterior
+                n_samp = max(120, int(np.ceil(ring.length / 0.5)))
+                for s in np.linspace(0.0, ring.length, n_samp, endpoint=False):
+                    pt = ring.interpolate(float(s))
+                    perim_pts.append((float(pt.x), float(pt.y)))
+    perim_start = len(origins)
+    for px, py in perim_pts:
+        origins.append([px, py, 8.0])
+
+    origins = np.asarray(origins, dtype=float)
+    dirs = np.tile(np.array([0.0, 0.0, -1.0]), (len(origins), 1))
+    locs, idx_ray, _ = keycover_mesh.ray.intersects_location(origins, dirs)
+    by_ray = {}
+    for loc, r in zip(locs, idx_ray):
+        by_ray.setdefault(int(r), []).append(float(loc[2]))
+
+    min_t = 1e9
+    max_groove_top = 0.0
+    max_boss_bot = 0.0
+    min_boss_t = 1e9
+    for i, f in enumerate(key_fps):
+        base = i * rays_per_key
+        c_zs = sorted(by_ray.get(base, []))
+        if len(c_zs) < 2:
+            fail(f"{side} {f['ref']} key center has daylight pinhole (ray hits={len(c_zs)})")
+        boss_bot = c_zs[0]
+        boss_t = c_zs[-1] - c_zs[0]
+        if boss_bot > TPU_BOSS_Z_MAX + 1e-3:
+            fail(
+                f"{side} {f['ref']} missing/recessed central plunger boss: "
+                f"bottom z={boss_bot:.3f} mm (> {TPU_BOSS_Z_MAX:.2f} mm)"
+            )
+        if boss_t < TPU_BOSS_MIN_T - 1e-3:
+            fail(
+                f"{side} {f['ref']} central plunger boss too thin: "
+                f"{boss_t:.3f} mm (< {TPU_BOSS_MIN_T:.2f} mm)"
+            )
+        max_boss_bot = max(max_boss_bot, boss_bot)
+        min_boss_t = min(min_boss_t, boss_t)
+
+        for w_idx, w_name in enumerate(("Wave0", "Wave1")):
+            for a_idx in range(n_az):
+                g_zs = sorted(by_ray.get(base + 1 + w_idx * n_az + a_idx, []))
+                if len(g_zs) < 2:
+                    fail(f"{side} {f['ref']} {w_name} bellows groove has daylight pinhole (ray hits={len(g_zs)})")
+                g_thick = g_zs[-1] - g_zs[0]
+                if g_thick < TPU_TROUGH_MIN_T - 1e-4:
+                    fail(
+                        f"{side} {f['ref']} {w_name} bellows trough roof too thin: "
+                        f"{g_thick:.3f} mm (< {TPU_TROUGH_MIN_T:.3f} mm)"
+                    )
+                min_t = min(min_t, g_thick)
+                max_groove_top = max(max_groove_top, g_zs[-1])
+
+    if max_groove_top > TPU_TOP_Z - 0.28:
+        fail(
+            f"{side} TPU keycover missing circular bellows V-grooves "
+            f"(groove top z={max_groove_top:.3f} mm, expected <= {TPU_TOP_Z - 0.28:.2f} mm)"
+        )
+
+    min_perim_t = 1e9
+    max_perim_top = 0.0
+    if len(perim_pts) < 40:
+        fail(f"{side} TPU keycover perimeter edge-relief wave probe found only {len(perim_pts)} points")
+    for k, (px, py) in enumerate(perim_pts):
+        p_zs = sorted(by_ray.get(perim_start + k, []))
+        if len(p_zs) < 2:
+            fail(f"{side} perimeter edge-relief wave pinhole at ({px:.2f}, {py:.2f})")
+        p_thick = p_zs[-1] - p_zs[0]
+        if p_thick < TPU_TROUGH_MIN_T - 1e-4:
+            fail(
+                f"{side} perimeter edge-relief trough roof too thin at ({px:.2f}, {py:.2f}): "
+                f"{p_thick:.3f} mm (< {TPU_TROUGH_MIN_T:.3f} mm)"
+            )
+        min_perim_t = min(min_perim_t, p_thick)
+        max_perim_top = max(max_perim_top, p_zs[-1])
+    if max_perim_top > TPU_TOP_Z - 0.28:
+        fail(
+            f"{side} TPU keycover missing perimeter edge-relief V-groove "
+            f"(perimeter groove top z={max_perim_top:.3f} mm, expected <= {TPU_TOP_Z - 0.28:.2f} mm)"
+        )
+
+    ok(
+        f"{side.capitalize()} TPU keycover bellows: {len(key_fps)} keys unbroken (0 pinholes), "
+        f"z_max={z_max:.3f} mm (<= {TPU_TOP_Z:.2f}), boss z<={max_boss_bot:.3f} mm (t>={min_boss_t:.3f} mm), "
+        f"W0/W1 groove z<={max_groove_top:.3f} mm (t>={min_t:.3f} mm), "
+        f"perim wave ({len(perim_pts)} pts) t>={min_perim_t:.3f} mm, 0 degenerates"
+    )
+
+
 def verify_assembly(left_pcb, right_pcb):
     verify_stl_files()
     print(f"\n=== (e) Assembly fits on real meshes (tolerance pass {TOL:.2f} mm) ===")
@@ -402,7 +563,8 @@ def verify_assembly(left_pcb, right_pcb):
         shell_mesh = load_m(f"fold60_{side}_shell.stl")
         verify_flat_bottom(side, shell_mesh)
         cover_mesh = seated_mesh(f"fold60_{side}_cover.stl", COVER_T - 0.25, SLAB_H - COVER_T)
-        keycover_mesh = seated_mesh(f"fold60_tpu_keycover_{side}.stl", 1.52, 5.25)
+        keycover_mesh = seated_mesh(f"fold60_tpu_keycover_{side}.stl", TPU_DOME_H, TPU_BASE_Z)
+        verify_keycover_bellows(side, board, keycover_mesh)
         verify_rear_magnet_spill_seal(side, shell_mesh, cover_mesh, keycover_mesh)
         verify_alpha_thumb_divider(side, shell_mesh, cover_mesh, keycover_mesh)
         shell = solid(shell_mesh)

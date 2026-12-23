@@ -549,6 +549,7 @@ def parse_cad_constants() -> dict[str, Any]:
         "HALF_W", "HALF_D", "SPLAY_DEG", "PIN_D", "PIN_BORE_D", "KNUCKLE_R",
         "HINGE_CLR", "FFC_Y", "FFC_CH_W", "FFC_Z_BOT", "FFC_X_C",
         "AUX_CAP_Z_BOT", "AUX_CAP_Z_TOP",
+        "TPU_CEIL_Z", "TPU_ROOF_T", "TPU_BELLOWS_H",
         "USBC_X", "USBC_W", "USBC_H", "USBC_R", "USBC_GASK_Y0", "USBC_GASK_Y1",
     ):
         m = re.search(rf"^\s*{name}\s*=\s*([-\d.]+)\s*;", txt, re.M)
@@ -695,7 +696,7 @@ def parse_cad_constants() -> dict[str, Any]:
         "leftCoverTopZ": left_cover_top_z,
         "rightCoverTopZ": right_cover_top_z,
         "auxBtnMode": aux_btn_mode,
-        "keycoverTopZ": 6.77,
+        "keycoverTopZ": round(scalars["TPU_CEIL_Z"] + scalars["TPU_ROOF_T"] + scalars["TPU_BELLOWS_H"], 4),
         "portPlugY": round(scalars["HALF_D"] + 1.0, 4),
         "portPlugZ": 1.2,
         "usbcX": scalars["USBC_X"],
@@ -712,6 +713,7 @@ def parse_cad_constants() -> dict[str, Any]:
         "auxCapZBot": scalars["AUX_CAP_Z_BOT"],
         "auxCapZTop": scalars["AUX_CAP_Z_TOP"],
         "auxBtnsR": aux_btns_r,
+        "hasSpineLatchStl": (ROOT / "stls" / "fold60_spine_latch.stl").exists(),
     }
 
 
@@ -1769,6 +1771,70 @@ html[data-theme="light"] .inspector-3d {
   display: none;
 }
 
+/* Collapsible Inspect & Tolerances Drawer inside Inspector */
+.inspect-drawer {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.inspect-drawer > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  cursor: pointer;
+  user-select: none;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--accent);
+  padding: 2px 0;
+  touch-action: manipulation;
+}
+.inspect-drawer > summary::-webkit-details-marker {
+  display: none;
+}
+.inspect-drawer > summary .drawer-chev {
+  font-size: 10px;
+  color: var(--muted);
+  transition: transform 150ms ease;
+}
+.inspect-drawer[open] > summary .drawer-chev {
+  transform: rotate(90deg);
+}
+.inspect-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 8px;
+}
+.sub-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.sub-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+.chip-compact {
+  padding: 2px 7px;
+  min-height: 24px;
+  font-size: 10px;
+}
+.hint-3d {
+  font-size: 10px;
+  color: var(--muted);
+  line-height: 1.3;
+}
+
 /* === Mobile Responsive Layout (<= 768px: Phones & Portrait Tablets) === */
 @media (max-width: 768px) {
   .app[data-app-mode="3d"] .topbar {
@@ -1853,7 +1919,7 @@ html[data-theme="light"] .inspector-3d {
     right: 0;
     bottom: calc(60px + env(safe-area-inset-bottom));
     width: 100%;
-    max-height: 60dvh;
+    max-height: 48dvh;
     border-radius: 16px 16px 0 0;
     border-left: none;
     border-right: none;
@@ -1897,6 +1963,37 @@ html[data-theme="light"] .inspector-3d {
     min-height: 44px;
     font-size: 12px;
     padding: 8px 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .row-3d input[type="range"] {
+    height: 44px;
+    min-height: 44px;
+  }
+  .inspect-drawer > summary {
+    min-height: 44px;
+  }
+  .chip-compact {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 6px 10px;
+    font-size: 11.5px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+@media (pointer: coarse) {
+  .inspect-drawer > summary,
+  .chip,
+  .chip-compact,
+  .row-3d input[type="range"] {
+    min-height: 44px;
+  }
+  .chip,
+  .chip-compact {
+    min-width: 44px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -2072,16 +2169,70 @@ html[data-theme="light"] .inspector-3d {
             <button class="chip" data-slice-axis="z">Z</button>
           </div>
           <div class="row-3d" id="sliceSliderRow" style="display:none;">
-            <input type="range" id="sliceSlider" min="0" max="110" step="0.5" value="45" aria-label="Cross-Section Position">
+            <input type="range" id="sliceSlider" min="0" max="113" step="0.25" value="45" aria-label="Cross-Section Position">
+            <button class="chip" id="btnSliceFlip" aria-pressed="false" title="Flip cross-section side" style="min-width:44px;">Flip</button>
           </div>
         </div>
+
+        <details class="inspect-drawer" id="mechanismInspectorDrawer">
+          <summary>
+            <span>Mechanism Inspector</span>
+            <span class="drawer-chev">▶</span>
+          </summary>
+          <div class="inspect-body">
+            <!-- Mechanism Camera Views -->
+            <div class="sub-sec">
+              <div class="sub-head"><span>Mechanism Views</span></div>
+              <div class="grid-2">
+                <button class="chip" data-cam="iso">Full Case</button>
+                <button class="chip" data-cam="coverSeam">Cover Seam</button>
+                <button class="chip" data-cam="spineLock">Spine Lock</button>
+                <button class="chip" data-cam="bottom">Flip / Underside</button>
+              </div>
+            </div>
+
+            <!-- Per-Part X-Ray / Ghosting -->
+            <div class="sub-sec">
+              <div class="sub-head"><span>Part X-Ray / Ghosting</span></div>
+              <div class="grid-2">
+                <button class="chip" data-ghost="leftShell" aria-pressed="false">Left Shell</button>
+                <button class="chip" data-ghost="rightShell" aria-pressed="false">Right Shell</button>
+                <button class="chip" data-ghost="topCover" aria-pressed="false">Top Cover</button>
+                <button class="chip" data-ghost="keycover" aria-pressed="false">TPU Keycover</button>
+              </div>
+            </div>
+
+            <!-- Mechanism Motion Sliders -->
+            <div class="sub-sec">
+              <div class="sub-head">
+                <span>Cover Seat Lift</span>
+                <span class="mono" id="coverLiftVal">0.0 mm</span>
+              </div>
+              <div class="row-3d">
+                <input type="range" id="coverLiftSlider" min="0" max="15" step="0.1" value="0" aria-label="Cover Seat Lift mm">
+                <button class="chip" id="btnCoverLiftZero" style="min-width:44px;">0</button>
+                <button class="chip" id="btnCoverLiftHalf" style="min-width:44px;">+6</button>
+              </div>
+              <div class="sub-head" style="margin-top:2px;">
+                <span>Spine Latch Travel</span>
+                <span class="mono" id="spineLatchVal">100% Locked</span>
+              </div>
+              <div class="row-3d">
+                <input type="range" id="spineLatchSlider" min="0" max="100" step="1" value="100" aria-label="Spine Latch Travel percent">
+              </div>
+              <div class="hint-3d" id="spineLatchHint">Active automatically when stls/fold60_spine_latch.stl is present.</div>
+            </div>
+          </div>
+        </details>
 
         <div class="sec-3d">
           <div class="sec-head"><span>Camera Presets</span></div>
           <div class="grid-3">
-            <button class="chip" data-cam="iso">Isometric</button>
+            <button class="chip" data-cam="iso">Full Case</button>
+            <button class="chip" data-cam="coverSeam">Cover Seam</button>
+            <button class="chip" data-cam="spineLock">Spine Lock</button>
             <button class="chip" data-cam="top">Top</button>
-            <button class="chip" data-cam="bottom">Bottom</button>
+            <button class="chip" data-cam="bottom">Underside</button>
             <button class="chip" data-cam="front">Front</button>
             <button class="chip" data-cam="rear">Rear Ports</button>
             <button class="chip" data-cam="hinge">Hinge &amp; FFC</button>
@@ -2091,7 +2242,7 @@ html[data-theme="light"] .inspector-3d {
         <div class="sec-3d">
           <div class="sec-head">
             <span>Assembly Parts</span>
-            <button class="chip" id="togXray" aria-pressed="false" style="padding:3px 8px;min-height:26px;">X-Ray Shells</button>
+            <button class="chip chip-compact" id="togXray" aria-pressed="false">X-Ray Shells</button>
           </div>
           <div class="grid-2">
             <button class="chip active" data-part="shells" aria-pressed="true">Shells</button>
@@ -2974,10 +3125,19 @@ const FOLD60_DATA = __FOLD60_JSON__;
   let keyPillTimer = null;
 
   const SLICE_RANGES = {
-    x: { min: -150, max: 150, def: 0, label: "X" },
-    y: { min: 0, max: 112, def: 45, label: "Y" },
+    x: { min: -151, max: 151, def: 0, label: "X" },
+    y: { min: 0, max: 113, def: 45, label: "Y" },
     z: { min: 0, max: 155, def: 6, label: "Z" },
   };
+
+  function syncGhostButtons(v) {
+    if (!v) return;
+    document.querySelectorAll("[data-ghost]").forEach((b) => {
+      const on = Boolean(v.state.ghost[b.dataset.ghost]);
+      b.classList.toggle("solid-active", on);
+      b.setAttribute("aria-pressed", String(on));
+    });
+  }
 
   function updateFoldReadouts(deg) {
     const val = Number(deg);
@@ -3042,6 +3202,7 @@ const FOLD60_DATA = __FOLD60_JSON__;
     const xrayOn = Boolean(v.state.xray);
     $("togXray").classList.toggle("solid-active", xrayOn);
     $("togXray").setAttribute("aria-pressed", String(xrayOn));
+    syncGhostButtons(v);
   }
 
   function updateHudTelemetry(t) {
@@ -3251,8 +3412,17 @@ const FOLD60_DATA = __FOLD60_JSON__;
   $("btnExplodeReset").addEventListener("click", () => applyExplode(0));
   $("btnExplodeMax").addEventListener("click", () => applyExplode(65));
 
-  // Cross-Section Clipping Plane
+  // Cross-Section Clipping Plane (with Flip Direction)
   let curSliceAxis = "off";
+  let curSliceFlip = false;
+  function updateSliceLabel(axis, pos, flip) {
+    if (axis === "off") {
+      $("sliceVal").textContent = "Off";
+    } else {
+      const dir = flip ? "≥" : "≤";
+      $("sliceVal").textContent = `${SLICE_RANGES[axis].label} ${dir} ${pos.toFixed(2)} mm`;
+    }
+  }
   document.querySelectorAll("[data-slice-axis]").forEach((btn) => {
     btn.addEventListener("click", () => withViewer3d((v) => {
       const axis = btn.dataset.sliceAxis;
@@ -3260,8 +3430,8 @@ const FOLD60_DATA = __FOLD60_JSON__;
       document.querySelectorAll("[data-slice-axis]").forEach((b) => b.classList.toggle("solid-active", b === btn));
       if (axis === "off") {
         $("sliceSliderRow").style.display = "none";
-        $("sliceVal").textContent = "Off";
-        v.setSlice("off");
+        updateSliceLabel("off", 0, curSliceFlip);
+        v.setSlice("off", undefined, curSliceFlip);
       } else {
         const cfg = SLICE_RANGES[axis];
         const sl = $("sliceSlider");
@@ -3269,17 +3439,27 @@ const FOLD60_DATA = __FOLD60_JSON__;
         sl.max = String(cfg.max);
         sl.value = String(cfg.def);
         $("sliceSliderRow").style.display = "flex";
-        $("sliceVal").textContent = `${cfg.label} = ${cfg.def.toFixed(1)} mm`;
-        v.setSlice(axis, cfg.def);
+        updateSliceLabel(axis, cfg.def, curSliceFlip);
+        v.setSlice(axis, cfg.def, curSliceFlip);
       }
     }));
   });
   $("sliceSlider").addEventListener("input", (e) => {
     if (!viewer3d || curSliceAxis === "off") return;
     const pos = parseFloat(e.target.value);
-    $("sliceVal").textContent = `${SLICE_RANGES[curSliceAxis].label} = ${pos.toFixed(1)} mm`;
-    viewer3d.setSlice(curSliceAxis, pos);
+    updateSliceLabel(curSliceAxis, pos, curSliceFlip);
+    viewer3d.setSlice(curSliceAxis, pos, curSliceFlip);
   });
+  $("btnSliceFlip").addEventListener("click", () => withViewer3d((v) => {
+    curSliceFlip = !curSliceFlip;
+    $("btnSliceFlip").classList.toggle("solid-active", curSliceFlip);
+    $("btnSliceFlip").setAttribute("aria-pressed", String(curSliceFlip));
+    if (curSliceAxis !== "off") {
+      const pos = parseFloat($("sliceSlider").value);
+      updateSliceLabel(curSliceAxis, pos, curSliceFlip);
+      v.setSlice(curSliceAxis, pos, curSliceFlip);
+    }
+  }));
 
   // Camera Presets
   document.querySelectorAll("[data-cam]").forEach((btn) => {
@@ -3290,6 +3470,35 @@ const FOLD60_DATA = __FOLD60_JSON__;
       }
     }));
   });
+
+  // Per-Part X-Ray / Ghosting Toggles
+  document.querySelectorAll("[data-ghost]").forEach((btn) => {
+    btn.addEventListener("click", () => withViewer3d((v) => {
+      const key = btn.dataset.ghost;
+      v.setPartGhost(key, !v.state.ghost[key]);
+      syncPartButtons(v);
+    }));
+  });
+
+  // Mechanism Motion Sliders (Cover Lift & Spine Latch Travel)
+  function applyCoverLift(mm) {
+    const val = Math.max(0, Math.min(15, Number(mm) || 0));
+    $("coverLiftSlider").value = String(val);
+    $("coverLiftVal").textContent = `${val.toFixed(1)} mm`;
+    if (viewer3d) viewer3d.setCoverLift(val);
+  }
+  $("coverLiftSlider").addEventListener("input", (e) => applyCoverLift(parseFloat(e.target.value)));
+  $("btnCoverLiftZero").addEventListener("click", () => applyCoverLift(0));
+  $("btnCoverLiftHalf").addEventListener("click", () => applyCoverLift(6));
+
+  function applySpineLatch(pct) {
+    const val = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+    $("spineLatchSlider").value = String(val);
+    const lbl = val >= 98 ? "Locked" : (val <= 2 ? "Unlocked" : "Mid");
+    $("spineLatchVal").textContent = `${val}% ${lbl}`;
+    if (viewer3d) viewer3d.setSpineLatchTravel(val);
+  }
+  $("spineLatchSlider").addEventListener("input", (e) => applySpineLatch(parseFloat(e.target.value)));
 
   // Part Visibility & X-Ray
   document.querySelectorAll("[data-part]").forEach((btn) => {
@@ -3319,8 +3528,15 @@ const FOLD60_DATA = __FOLD60_JSON__;
     updateFoldReadouts(0);
     $("explodeSlider").value = "0";
     $("explodeVal").textContent = "0%";
+    $("coverLiftSlider").value = "0";
+    $("coverLiftVal").textContent = "0.0 mm";
+    $("spineLatchSlider").value = "100";
+    $("spineLatchVal").textContent = "100% Locked";
     document.querySelectorAll("[data-speed]").forEach((b) => b.classList.toggle("solid-active", parseFloat(b.dataset.speed) === 1));
     curSliceAxis = "off";
+    curSliceFlip = false;
+    $("btnSliceFlip").classList.remove("solid-active");
+    $("btnSliceFlip").setAttribute("aria-pressed", "false");
     $("sliceSliderRow").style.display = "none";
     $("sliceVal").textContent = "Off";
     document.querySelectorAll("[data-slice-axis]").forEach((b) => b.classList.toggle("solid-active", b.dataset.sliceAxis === "off"));
@@ -3331,6 +3547,9 @@ const FOLD60_DATA = __FOLD60_JSON__;
   function setMobileSheetOpen(open) {
     $("inspector3d").classList.toggle("mobile-open", open);
     $("btnMobileSheet").textContent = open ? "Controls ▼" : "Controls ▲";
+    if (viewer3d) {
+      requestAnimationFrame(() => viewer3d && viewer3d._trackFocusAndFraming(true));
+    }
   }
   $("btnMobileSheet").addEventListener("click", () => {
     setMobileSheetOpen(!$("inspector3d").classList.contains("mobile-open"));
@@ -3342,6 +3561,8 @@ const FOLD60_DATA = __FOLD60_JSON__;
     setMobileSheetOpen,
     ensureViewer3d,
     applyExplode,
+    applyCoverLift,
+    applySpineLatch,
     syncPartButtons,
   };
 
@@ -3369,7 +3590,13 @@ PREVIEW_3D_REDIRECT_HTML = """<!DOCTYPE html>
 <title>fold60 — 3D Folding Preview</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23151a22'/%3E%3Crect x='4' y='9' width='11' height='14' rx='2' fill='%234ea1ff'/%3E%3Crect x='17' y='9' width='11' height='14' rx='2' fill='%234ea1ff' opacity='0.72'/%3E%3C/svg%3E">
 <meta http-equiv="refresh" content="0; url=ipad-tester.html?view=3d">
-<script>window.location.replace("ipad-tester.html?view=3d" + window.location.hash);</script>
+<script>
+(function () {
+  var params = new URLSearchParams(window.location.search);
+  params.set("view", "3d");
+  window.location.replace("ipad-tester.html?" + params.toString() + window.location.hash);
+})();
+</script>
 </head>
 <body style="background:#0c0f14;color:#eef2f8;font-family:-apple-system,sans-serif;padding:24px;">
   Redirecting to <a href="ipad-tester.html?view=3d" style="color:#4ea1ff;">fold60 3D Folding Preview</a>…

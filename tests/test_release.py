@@ -14,6 +14,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
+import numpy as np
 import trimesh
 
 from checks import VerificationError, assembly, firmware, pcb
@@ -222,7 +223,7 @@ class AssemblyTests(unittest.TestCase):
     def test_keycover_clears_caps_depressed_and_offset(self):
         for side in ("left", "right"):
             board = parse_kicad_pcb(ROOT / f"ergogen/output/pcbs/fold60_{side}.kicad_pcb")
-            keycover = assembly.seated(f"fold60_tpu_keycover_{side}.stl", 1.52, 5.25)
+            keycover = assembly.seated(f"fold60_tpu_keycover_{side}.stl", assembly.TPU_DOME_H, assembly.TPU_BASE_Z)
             for dz in (0.0, -1.80):
                 for dx, dy in ((0.0, 0.0), (0.15, 0.0), (-0.15, 0.0), (0.0, 0.15), (0.0, -0.15)):
                     shift = trimesh.transformations.translation_matrix([dx, dy, dz])
@@ -230,6 +231,56 @@ class AssemblyTests(unittest.TestCase):
                         g = assembly.gap(assembly.moved(cap, shift), keycover)
                         self.assertGreaterEqual(g, 0.05 if (dx or dy) else 0.20,
                                                 f"{side} {ref} at ({dx},{dy},{dz}): gap={g:.4f} mm")
+
+    def test_keycover_bellows_catches_flat_sheet_and_overheight(self):
+        def to_trimesh(m):
+            out = m.to_mesh()
+            return trimesh.Trimesh(vertices=out.vert_properties[:, :3], faces=out.tri_verts, process=True)
+
+        board = parse_kicad_pcb(ROOT / "ergogen/output/pcbs/fold60_left.kicad_pcb")
+        kc = assembly.seated_mesh("fold60_tpu_keycover_left.stl", assembly.TPU_DOME_H, assembly.TPU_BASE_Z)
+        assembly.verify_keycover_bellows("left", board, kc)
+
+        # 1. Filling the bed-side bellows grooves back into a flat sheet must be caught.
+        slab = trimesh.creation.box([160.0, 120.0, 0.50]).apply_translation([-80.0, 56.0, assembly.TPU_TOP_Z - 0.25])
+        with self.assertRaisesRegex(VerificationError, "missing circular bellows"):
+            assembly.verify_keycover_bellows("left", board, slab)
+
+        # 2. Raising the cover above z = 6.86 mm (breaching folded clearance) must be caught.
+        raised = kc.copy()
+        raised.apply_translation([0.0, 0.0, 0.05])
+        with self.assertRaisesRegex(VerificationError, "folded envelope"):
+            assembly.verify_keycover_bellows("left", board, raised)
+
+        # 3. Deleting a key's underside central plunger boss (leaving a 0.54 mm air gap) must be caught.
+        key0 = next(f for f in board["fps"] if "CPG1316" in f["name"])
+        cx, cy = float(key0["ex"]), float(key0["ey"])
+        boss_cut = trimesh.creation.cylinder(radius=3.6, height=0.50, sections=32)
+        boss_cut.apply_translation([cx, cy, assembly.TPU_CEIL_Z + 0.09])  # trims boss bottom up to z=6.70 mm
+        no_boss = to_trimesh(assembly.solid(kc) - assembly.solid(boss_cut))
+        with self.assertRaisesRegex(VerificationError, "plunger boss"):
+            assembly.verify_keycover_bellows("left", board, no_boss)
+
+        # 4. Thinning a bellows trough to 0.060 mm at arbitrary off-spoke azimuths (11.25, 20, 77 deg)
+        #    on Wave 0 & Wave 1 must be caught by uniform 5-deg azimuth sampling.
+        for deg in (11.25, 20.0, 77.0):
+            ang = np.deg2rad(deg)
+            for wave_r in (assembly.TPU_WAVE0_R, assembly.TPU_WAVE1_R):
+                px = cx + wave_r * float(np.cos(ang))
+                py = cy + wave_r * float(np.sin(ang))
+                # Cut from below up to z = TPU_CEIL_Z + 0.10 mm (leaving 0.060 mm roof at z=6.46..6.52 mm).
+                thin_cut = trimesh.creation.cylinder(radius=0.35, height=0.40, sections=24)
+                thin_cut.apply_translation([px, py, assembly.TPU_CEIL_Z - 0.10])
+                thinned = to_trimesh(assembly.solid(kc) - assembly.solid(thin_cut))
+                with self.subTest(deg=deg, wave_r=wave_r), self.assertRaisesRegex(VerificationError, "trough roof too thin"):
+                    assembly.verify_keycover_bellows("left", board, thinned)
+
+        # 5. Localized thinning along the perimeter edge-relief wave (e.g. (-146.75, 46.29)) must be caught.
+        perim_cut = trimesh.creation.cylinder(radius=0.45, height=0.40, sections=24)
+        perim_cut.apply_translation([-146.75, 46.29, assembly.TPU_CEIL_Z - 0.10])
+        perim_thinned = to_trimesh(assembly.solid(kc) - assembly.solid(perim_cut))
+        with self.assertRaisesRegex(VerificationError, "perimeter edge-relief trough roof too thin"):
+            assembly.verify_keycover_bellows("left", board, perim_thinned)
 
     def test_rear_magnet_spill_seal_catches_daylight(self):
         def to_trimesh(m):
@@ -240,7 +291,7 @@ class AssemblyTests(unittest.TestCase):
             sign = 1.0 if side == "left" else -1.0
             sh = assembly.load_m(f"fold60_{side}_shell.stl")
             cov = assembly.seated_mesh(f"fold60_{side}_cover.stl", assembly.COVER_T - 0.25, assembly.SLAB_H - assembly.COVER_T)
-            kc = assembly.seated_mesh(f"fold60_tpu_keycover_{side}.stl", 1.52, 5.25)
+            kc = assembly.seated_mesh(f"fold60_tpu_keycover_{side}.stl", assembly.TPU_DOME_H, assembly.TPU_BASE_Z)
             assembly.verify_rear_magnet_spill_seal(side, sh, cov, kc)
 
             # Re-introducing the old r=3.75 mm magnet cutout breaches the cover opening at r=3.69 mm.
@@ -259,7 +310,7 @@ class AssemblyTests(unittest.TestCase):
             sign = 1.0 if side == "left" else -1.0
             sh = assembly.load_m(f"fold60_{side}_shell.stl")
             cov = assembly.seated_mesh(f"fold60_{side}_cover.stl", assembly.COVER_T - 0.25, assembly.SLAB_H - assembly.COVER_T)
-            kc = assembly.seated_mesh(f"fold60_tpu_keycover_{side}.stl", 1.52, 5.25)
+            kc = assembly.seated_mesh(f"fold60_tpu_keycover_{side}.stl", assembly.TPU_DOME_H, assembly.TPU_BASE_Z)
             assembly.verify_alpha_thumb_divider(side, sh, cov, kc)
 
             # Cutting a bridge gap through the alpha-thumb divider bar merges the two wells into one.

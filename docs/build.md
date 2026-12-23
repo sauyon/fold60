@@ -30,7 +30,7 @@ Select Panel by Customer, two designs, two layers, 1.0 mm FR-4, 1 oz copper, gre
 
 ## Print
 
-Use the [print plates](../stls/) at 100% in their exported orientations. Print with nonconductive PETG, 0.4 mm nozzle, **0.20 mm layer height and Arachne wall generator** (required for covers, the co-printed AUX seal, and TPU keycovers so the 0.60 mm USB-C cover roof, 0.45 mm TPU perimeter walls, and 0.46 mm bellows print cleanly; use 5 bottom solid layers if full solid density across the 1.10 mm shell floor is desired). Avoid conductive or carbon-filled material near the antenna.
+Use the [print plates](../stls/) at 100% in their exported orientations. Print rigid shells, rigid covers, the co-printed AUX seal, and the non-keycover TPU gaskets/plugs (all STLs **except** `fold60_tpu_keycover_{left,right}.stl`, which require the `0.08 mm` TPU profile below) with nonconductive PETG (or 95A TPU for seals), 0.4 mm nozzle, **0.20 mm layer height and Arachne wall generator** (required so the 0.60 mm USB-C cover roof and thin seal features print cleanly; use 5 bottom solid layers if full solid density across the 1.10 mm shell floor is desired). Avoid conductive or carbon-filled material near the antenna.
 
 Rigid parts: `fold60_left_shell.stl`, `fold60_right_shell.stl`, `fold60_left_cover.stl`, `fold60_right_cover.stl`.
 
@@ -43,7 +43,12 @@ openscad -D 'MODE="stl_right_cover"' -D 'AUX_BTN_MODE="hat"' \
   -o build/hat/right_cover.stl cad/fold60.scad
 ```
 
-**Spill-proofing (TPU).** The perimeter gaskets, USB gasket, port plug and the two key covers (`fold60_tpu_*`) seal the shell. The key covers sit under the rigid covers. Check thin-wall continuity in the slicer and full key travel with real caps. None of this is certified water resistance yet.
+**Spill-proofing (TPU).** The perimeter gaskets, USB gasket, port plug and the two key covers (`fold60_tpu_*`) seal the shell. The key covers sit under the rigid covers (`z = 6.36..6.86 mm`, giving `+0.210 mm` cap clearance and `+0.280 mm` total / `+0.140 mm` per side folded TPU-to-TPU clearance at `SLAB_H = 7.00 mm`) and use zero-bridge 2-wave 45° circular bellows with a `0.16 mm` bed-flat roof and central underside plunger bosses (`0.50 mm` thick) to minimize typing mush and neighbor cross-talk.
+- **Recommended filament:** Print `fold60_tpu_keycover_left.stl` and `fold60_tpu_keycover_right.stl` in **dry 85A TPU** (primary recommendation: near-bare interior feel and perimeter von Mises stress `<= 5.5 MPa` at full `2.01 mm` bottom-out deflection including the `+0.21 mm` pre-travel clearance above `6.15 mm` caps). **Dry 95A TPU** works as a stiffer alternative, though radially constrained perimeter/chorded keys stiffen `~4.5×` relative to interior keys in 95A.
+- **Orientation & slicing (critical):** Both keycover STLs are exported **already inverted (bed-flat crests down — do NOT flip again in the slicer)**. Slice on a `0.4 mm` nozzle with **Arachne wall generator**, supports disabled, **`layer_height = 0.08 mm`**, and **`first_layer_height = 0.08 mm`** (**WARNING: Do NOT leave `first_layer_height` at the common `0.20 mm` slicer default**, or the `0.16 mm` membrane collapses into a single porous layer with pinholes and nearly double bending stiffness; also **do NOT** use a `200%` percentage width, which evaluates to `0.16 mm` at `0.08 mm` LH!).
+  - **OrcaSlicer 2.5.3:** Use explicit `first_layer_extrusion_width` / `initial_layer_line_width = 0.42 mm` (`0.42–0.50 mm` with `0.42 mm` outer/inner wall width -> zero web gaps and `0.00 mm` bridges/overhangs).
+  - **PrusaSlicer 2.9.8:** Stagger **`first_layer_extrusion_width = 0.50 mm`** against **`0.45 mm` Layer 2+ extrusion width** with **`perimeters = 2`** (shifts Layer 1/Layer 2 perimeter boundaries by `~0.15 mm` and eliminates all `>= 0.15 mm` Ø through-membrane pinholes: `98 -> 0` holes, `0.000 mm` bridges). **Do NOT use matching `0.42/0.45 mm` widths on Layer 1 and Layer 2 in PrusaSlicer**, or aligned Arachne seams open through-membrane pinholes across the `0.16 mm` roof.
+- **Bed adhesion & leak check:** Because the `z = 0` footprint prints fine concentric bellows rings across Layers 1–4, use a freshly leveled smooth PEI sheet with a light glue-stick release film and slow first-layer speed (`<= 20 mm/s`). Before installing over the PCB, hold the printed cover against a bright flashlight in a dark room to confirm zero pinholes and verify full key travel with real caps. Slice the other TPU gaskets/plugs at `0.20 mm` LH with Arachne. None of this is certified water resistance yet.
 
 ## Firmware
 

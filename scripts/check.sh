@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.."
 
 python3 scripts/verify_design.py
 python3 tests/test_release.py
+python3 tests/test_preview_3d_inspector.py
 # Show the individual fault-injection cases as well as the verifier's summary.
 python3 tests/route_pcbs/test_route_retry_failclosed.py
 

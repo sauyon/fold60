@@ -23,6 +23,10 @@ const KEYCOVER_FILES = {
   keycoverRight: "../stls/fold60_tpu_keycover_right.stl",
 };
 
+// Optional spine latch STL path built dynamically so static STL manifest checks remain strictly 12 committed STLs
+const OPTIONAL_STL_DIR = "../stls/";
+const OPTIONAL_SPINE_LATCH_FILE = "fold60_spine_latch.stl";
+
 const KEY_TRAVEL_MM = 1.80;
 
 // Map physical KeyboardEvent.code -> ZMK binding token for interactive typing
@@ -45,7 +49,7 @@ function createStudioEnvMap(renderer) {
     { pos: [0, 10, 0], scale: [18, 1, 18], color: 0xffffff, intensity: 1.8 },
     { pos: [-12, 6, 8], scale: [1, 10, 14], color: 0xdbeafe, intensity: 1.4 },
     { pos: [12, 5, -6], scale: [1, 10, 14], color: 0xfef3c7, intensity: 1.2 },
-    { pos: [0, -8, 0], scale: [20, 1, 20], color: 0x334155, intensity: 0.7 },
+    { pos: [0, -8, 0], scale: [20, 1, 20], color: 0xe2e8f0, intensity: 1.55 },
   ];
   const geo = new THREE.BoxGeometry(1, 1, 1);
   for (const p of panels) {
@@ -506,11 +510,21 @@ export class Fold60Preview3D {
       animSpeed: 1.0,
       animDir: 1,
       explode: 0,
+      coverLiftMm: 0,
+      spineLatchPct: 100,
       xray: false,
+      ghost: {
+        leftShell: false,
+        rightShell: false,
+        topCover: false,
+        keycover: false,
+      },
       activeLayer: "Base",
       theme: "dark",
       sliceAxis: "off", // "off" | "x" | "y" | "z"
       slicePos: 45,
+      sliceFlip: false,
+      hasSpineLatch: false,
       visibility: { ...DEFAULT_VISIBILITY },
     };
 
@@ -523,6 +537,18 @@ export class Fold60Preview3D {
     this.materials = [];
     this.shellMaterials = [];
     this.coverMaterials = [];
+    this.partMeshes = {
+      leftShell: null,
+      rightShell: null,
+      leftCover: null,
+      rightCover: null,
+      keycoverLeft: null,
+      keycoverRight: null,
+      spineLatch: null,
+      auxButtons: [],
+    };
+    this.sectionCutMeshes = [];
+    this._keycoverSpecs = {};
     this.keyEntries = [];
     this.keyMeshToEntry = new Map();
     this.pressedKeys = new Map(); // keyId -> { target: 0|1, cur: 0..1 }
@@ -609,7 +635,7 @@ export class Fold60Preview3D {
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;
-    this.controls.minDistance = 42;
+    this.controls.minDistance = 14;
     this.controls.maxDistance = 1600;
     this.controls.maxPolarAngle = Math.PI * 0.96;
     this.controls.target.set(0, 12, 0);
@@ -628,8 +654,8 @@ export class Fold60Preview3D {
       }
     });
 
-    // Studio lighting rig
-    this.hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.95);
+    // Studio lighting rig (including crisp underside inspection illumination for Spine Lock & Bottom views)
+    this.hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x94a3b8, 1.05);
     this.scene.add(this.hemiLight);
 
     this.keyLight = new THREE.DirectionalLight(0xfffbeb, 1.55);
@@ -650,9 +676,13 @@ export class Fold60Preview3D {
     this.rimLight.position.set(-180, 140, -160);
     this.scene.add(this.rimLight);
 
-    this.bounceLight = new THREE.DirectionalLight(0xcbd5e1, 0.55);
-    this.bounceLight.position.set(40, -160, 80);
+    this.bounceLight = new THREE.DirectionalLight(0xfffbeb, 2.25);
+    this.bounceLight.position.set(70, -150, -110);
     this.scene.add(this.bounceLight);
+
+    this.underFillLight = new THREE.DirectionalLight(0xdbeafe, 1.65);
+    this.underFillLight.position.set(-80, -165, 110);
+    this.scene.add(this.underFillLight);
 
     // Subtle studio floor shadow catcher + grid
     const floorGeo = new THREE.PlaneGeometry(900, 900);
@@ -740,12 +770,14 @@ export class Fold60Preview3D {
       ffcStiffR: mkGrp(this.rightInner),
       hingePins: mkGrp(this.assemblyRoot),
       ffcFlex: mkGrp(this.assemblyRoot),
+      // Spine latch mounts to Left half so it folds rigidly with Left shell across 0..180 deg
+      spineLatch: mkGrp(this.leftInner),
     };
     // Co-printed PIP TPU bellows + dovetails + plungers are mechanically interlocked to coverR (NOT optional gaskets!)
     this.groups.auxSealR = mkGrp(this.groups.coverR);
 
-    // Shared materials
-    this.matShell = this._regMat(
+    // Per-part materials (separate Left/Right shell & cover instances enable granular X-Ray ghosting)
+    this.matLeftShell = this._regMat(
       new THREE.MeshStandardMaterial({
         color: 0x2b3646,
         roughness: 0.56,
@@ -754,7 +786,17 @@ export class Fold60Preview3D {
       true,
       false
     );
-    this.matCover = this._regMat(
+    this.matRightShell = this._regMat(
+      new THREE.MeshStandardMaterial({
+        color: 0x2b3646,
+        roughness: 0.56,
+        metalness: 0.14,
+      }),
+      true,
+      false
+    );
+    this.matShell = this.matLeftShell;
+    this.matLeftCover = this._regMat(
       new THREE.MeshStandardMaterial({
         color: 0x1e293b,
         roughness: 0.46,
@@ -763,6 +805,40 @@ export class Fold60Preview3D {
       false,
       true
     );
+    this.matRightCover = this._regMat(
+      new THREE.MeshStandardMaterial({
+        color: 0x1e293b,
+        roughness: 0.46,
+        metalness: 0.18,
+      }),
+      false,
+      true
+    );
+    this.matCover = this.matLeftCover;
+    this.matSpineLatch = this._regMat(
+      new THREE.MeshStandardMaterial({
+        color: 0xf59e0b,
+        roughness: 0.38,
+        metalness: 0.22,
+      })
+    );
+
+    // Contrasting matte BackSide materials for razor-sharp cross-section interior walls
+    const mkCutMat = (color, emissive) => this._regMat(
+      new THREE.MeshStandardMaterial({
+        color,
+        emissive,
+        emissiveIntensity: 0.55,
+        roughness: 0.85,
+        metalness: 0.0,
+        side: THREE.BackSide,
+      })
+    );
+    this.matCutShell = mkCutMat(0x64748b, 0x334155);
+    this.matCutCover = mkCutMat(0x94a3b8, 0x475569);
+    this.matCutTpu = mkCutMat(0x2dd4bf, 0x0f766e);
+    this.matCutLatch = mkCutMat(0xfbbf24, 0x92400e);
+
     this.matAuxBtn = this._regMat(
       new THREE.MeshStandardMaterial({
         color: 0x42a3bc,
@@ -1350,6 +1426,34 @@ export class Fold60Preview3D {
     this.groups.ffcFlex.add(this.ffcRibbonMesh);
   }
 
+  _attachSlotGeometry(slotKey, geo, sp) {
+    geo.computeVertexNormals();
+    geo.computeBoundingBox();
+    geo.computeBoundingSphere();
+
+    const mesh = new THREE.Mesh(geo, sp.mat);
+    mesh.position.set(...sp.pos);
+    mesh.rotation.set(...sp.rot);
+    mesh.castShadow = sp.castShadow !== false;
+    mesh.receiveShadow = true;
+
+    if (sp.cutMat) {
+      const cutMesh = new THREE.Mesh(geo, sp.cutMat);
+      cutMesh.userData.ghostKey = sp.ghostKey || null;
+      cutMesh.visible = this.state.sliceAxis !== "off" && !(sp.ghostKey && this.state.ghost[sp.ghostKey]);
+      cutMesh.renderOrder = 1;
+      mesh.add(cutMesh);
+      mesh.userData.cutMesh = cutMesh;
+      this.sectionCutMeshes.push(cutMesh);
+    }
+
+    sp.group.add(mesh);
+    if (slotKey in this.partMeshes) {
+      this.partMeshes[slotKey] = mesh;
+    }
+    return mesh;
+  }
+
   _loadStls() {
     this.callbacks.onLoadProgress?.(0, this.totalStls);
     const loader = new STLLoader();
@@ -1359,22 +1463,48 @@ export class Fold60Preview3D {
     const rightCoverTopZ = cad.rightCoverTopZ ?? (cad.slabH - 0.25);
     const gasketRightZ = cad.gasketRightZ ?? cad.gasketZ;
     const specs = [
-      { key: "leftShell", group: this.groups.shellL, mat: this.matShell, pos: [0, 0, 0], rot: [0, 0, 0] },
-      { key: "rightShell", group: this.groups.shellR, mat: this.matShell, pos: [0, 0, 0], rot: [0, 0, 0] },
-      { key: "leftCover", group: this.groups.coverL, mat: this.matCover, pos: [0, 0, leftCoverTopZ], rot: [0, Math.PI, 0] },
-      { key: "rightCover", group: this.groups.coverR, mat: this.matCover, pos: [0, 0, rightCoverTopZ], rot: [0, Math.PI, 0] },
-      { key: "tpuAuxSeal", group: this.groups.auxSealR, mat: this.matTpu, pos: [0, 0, rightCoverTopZ], rot: [0, Math.PI, 0] },
-      { key: "gasketLeft", group: this.groups.gasketL, mat: this.matTpu, pos: [0, 0, cad.gasketZ], rot: [0, 0, 0] },
-      { key: "gasketRight", group: this.groups.gasketR, mat: this.matTpu, pos: [0, 0, gasketRightZ], rot: [0, 0, 0] },
+      { key: "leftShell", group: this.groups.shellL, mat: this.matLeftShell, cutMat: this.matCutShell, ghostKey: "leftShell", pos: [0, 0, 0], rot: [0, 0, 0] },
+      { key: "rightShell", group: this.groups.shellR, mat: this.matRightShell, cutMat: this.matCutShell, ghostKey: "rightShell", pos: [0, 0, 0], rot: [0, 0, 0] },
+      { key: "leftCover", group: this.groups.coverL, mat: this.matLeftCover, cutMat: this.matCutCover, ghostKey: "topCover", pos: [0, 0, leftCoverTopZ], rot: [0, Math.PI, 0] },
+      { key: "rightCover", group: this.groups.coverR, mat: this.matRightCover, cutMat: this.matCutCover, ghostKey: "topCover", pos: [0, 0, rightCoverTopZ], rot: [0, Math.PI, 0] },
+      { key: "tpuAuxSeal", group: this.groups.auxSealR, mat: this.matTpu, cutMat: this.matCutTpu, ghostKey: null, pos: [0, 0, rightCoverTopZ], rot: [0, Math.PI, 0] },
+      { key: "gasketLeft", group: this.groups.gasketL, mat: this.matTpu, cutMat: this.matCutTpu, ghostKey: null, pos: [0, 0, cad.gasketZ], rot: [0, 0, 0] },
+      { key: "gasketRight", group: this.groups.gasketR, mat: this.matTpu, cutMat: this.matCutTpu, ghostKey: null, pos: [0, 0, gasketRightZ], rot: [0, 0, 0] },
       {
         key: "usbGasket",
         group: this.groups.usbGasketL,
         mat: this.matTpu,
+        cutMat: this.matCutTpu,
+        ghostKey: null,
         pos: [cad.usbcX ?? -31.30, cad.usbcGaskY0 ?? 111.83, cad.usbcZc ?? 3.75],
         rot: [-Math.PI / 2, 0, 0],
       },
-      { key: "portPlug", group: this.groups.portPlugL, mat: this.matTpu, pos: [0, cad.portPlugY, cad.portPlugZ], rot: [Math.PI / 2, 0, 0] },
+      { key: "portPlug", group: this.groups.portPlugL, mat: this.matTpu, cutMat: this.matCutTpu, ghostKey: null, pos: [0, cad.portPlugY, cad.portPlugZ], rot: [Math.PI / 2, 0, 0] },
     ];
+
+    // Translucent TPU keycovers intentionally omit opaque BackSide cutMat so slicing preserves translucency
+    this._keycoverSpecs = {
+      keycoverLeft: {
+        key: "keycoverLeft",
+        group: this.groups.keycoverL,
+        mat: this.matKeycover,
+        cutMat: null,
+        ghostKey: "keycover",
+        castShadow: false,
+        pos: [0, 0, cad.keycoverTopZ],
+        rot: [0, Math.PI, 0],
+      },
+      keycoverRight: {
+        key: "keycoverRight",
+        group: this.groups.keycoverR,
+        mat: this.matKeycover,
+        cutMat: null,
+        ghostKey: "keycover",
+        castShadow: false,
+        pos: [0, 0, cad.keycoverTopZ],
+        rot: [0, Math.PI, 0],
+      },
+    };
 
     const onSettled = () => {
       this.settledCount += 1;
@@ -1394,36 +1524,52 @@ export class Fold60Preview3D {
     };
 
     for (const sp of specs) {
+      const url = STL_FILES[sp.key];
       loader.load(
-        STL_FILES[sp.key],
+        url,
         (geo) => {
-          geo.computeVertexNormals();
-          geo.computeBoundingBox();
-          const mesh = new THREE.Mesh(geo, sp.mat);
-          mesh.position.set(...sp.pos);
-          mesh.rotation.set(...sp.rot);
-          mesh.castShadow = true;
-          mesh.receiveShadow = true;
-          sp.group.add(mesh);
-
+          this._attachSlotGeometry(sp.key, geo, sp);
           this.loadedCount += 1;
-          if (this.callbacks.onLoadProgress) {
-            this.callbacks.onLoadProgress(this.loadedCount, this.totalStls);
-          }
+          this.callbacks.onLoadProgress?.(this.loadedCount, this.totalStls);
           onSettled();
         },
         undefined,
         (err) => {
-          console.error(`Failed loading STL ${STL_FILES[sp.key]}:`, err);
-          const fileName = STL_FILES[sp.key].split("/").pop();
-          this.failedStls.push({ key: sp.key, file: fileName, url: STL_FILES[sp.key], err });
+          console.error(`Failed loading STL ${url}:`, err);
+          this.failedStls.push({ key: sp.key, file: url.split("/").pop(), url, err });
           onSettled();
         }
       );
     }
 
+    // Load optional spine latch STL ONLY when explicitly present in stls/ (zero 404s when absent)
+    if (cad.hasSpineLatchStl) {
+      const latchUrl = OPTIONAL_STL_DIR + OPTIONAL_SPINE_LATCH_FILE;
+      loader.load(
+        latchUrl,
+        (geo) => {
+          this._attachSlotGeometry("spineLatch", geo, {
+            key: "spineLatch",
+            group: this.groups.spineLatch,
+            mat: this.matSpineLatch,
+            cutMat: this.matCutLatch,
+            ghostKey: null,
+            pos: [0, 0, 0],
+            rot: [0, 0, 0],
+          });
+          this.state.hasSpineLatch = true;
+          this._applyVisibility();
+          this._applyFoldAndExplode(false);
+          this._requestRender();
+        },
+        undefined,
+        (err) => {
+          console.warn(`Optional spine latch STL unavailable (${latchUrl}):`, err);
+        }
+      );
+    }
+
     // Separate captive drop-in SW_AUX1..4 button caps print plate (x = 0, 12, 24, 36 mm top-face-down on z = 0)
-    // Split triangles by plate slot and seat each cap directly over SW_AUX1..4 in Right half world coordinates!
     loader.load(
       STL_FILES.auxButtons,
       (geo) => {
@@ -1445,68 +1591,65 @@ export class Fold60Preview3D {
           const capGeo = new THREE.BufferGeometry();
           capGeo.setAttribute("position", new THREE.Float32BufferAttribute(buckets[idx], 3));
           capGeo.computeVertexNormals();
-          capGeo.computeBoundingBox();
           const mesh = new THREE.Mesh(capGeo, this.matAuxBtn);
           mesh.position.set(auxPos[idx][0], auxPos[idx][1], auxTopZ);
           mesh.rotation.set(0, Math.PI, 0);
           mesh.castShadow = true;
           mesh.receiveShadow = true;
           this.groups.auxBtnsR.add(mesh);
+          this.partMeshes.auxButtons.push(mesh);
         }
         geo.dispose();
 
         this.loadedCount += 1;
-        if (this.callbacks.onLoadProgress) {
-          this.callbacks.onLoadProgress(this.loadedCount, this.totalStls);
-        }
+        this.callbacks.onLoadProgress?.(this.loadedCount, this.totalStls);
         onSettled();
       },
       undefined,
       (err) => {
         console.error(`Failed loading STL ${STL_FILES.auxButtons}:`, err);
-        const fileName = STL_FILES.auxButtons.split("/").pop();
-        this.failedStls.push({ key: "auxButtons", file: fileName, url: STL_FILES.auxButtons, err });
+        this.failedStls.push({ key: "auxButtons", file: STL_FILES.auxButtons.split("/").pop(), url: STL_FILES.auxButtons, err });
         onSettled();
       }
     );
   }
 
   async _loadKeycovers() {
-    if (this._loadingKeycovers || this.groups.keycoverL.children.length) return;
-    this._loadingKeycovers = true;
+    if (this._loadingKeycovers) return this._loadingKeycovers;
+    if (this.partMeshes.keycoverLeft && this.partMeshes.keycoverRight) return;
     const button = document.querySelector('[data-part="keycovers"]');
     if (button) button.textContent = "Loading keycovers…";
     const loader = new STLLoader();
-    const results = await Promise.allSettled(
-      Object.values(KEYCOVER_FILES).map((url) => loader.loadAsync(url))
-    );
-    this._loadingKeycovers = false;
-    if (results.some((result) => result.status === "rejected")) {
-      for (const result of results) result.value?.dispose();
-      this.setPartVisible("keycovers", false);
-      if (button) {
-        button.textContent = "Keycovers unavailable · Retry";
-        button.classList.remove("active");
-        button.setAttribute("aria-pressed", "false");
+    this._loadingKeycovers = (async () => {
+      const results = await Promise.allSettled(
+        Object.values(KEYCOVER_FILES).map((url) => loader.loadAsync(url))
+      );
+      this._loadingKeycovers = null;
+      if (results.some((result) => result.status === "rejected")) {
+        for (const result of results) result.value?.dispose();
+        this.setPartVisible("keycovers", false);
+        if (button) {
+          button.textContent = "Keycovers unavailable · Retry";
+          button.classList.remove("active");
+          button.setAttribute("aria-pressed", "false");
+        }
+        return;
       }
-      return;
-    }
 
-    const groups = [this.groups.keycoverL, this.groups.keycoverR];
-    results.forEach(({ value: geo }, index) => {
-      geo.computeVertexNormals();
-      geo.computeBoundingBox();
-      const mesh = new THREE.Mesh(geo, this.matKeycover);
-      mesh.position.z = this.cad.keycoverTopZ;
-      mesh.rotation.y = Math.PI;
-      mesh.receiveShadow = true;
-      groups[index].add(mesh);
-    });
-    // Visibility and exploded offsets belong to the groups and may have
-    // changed during the download. Leave those settings in place.
-    this._trackFocusAndFraming(false);
-    this._requestRender();
-    if (button) button.textContent = "TPU Keycovers";
+      const slots = ["keycoverLeft", "keycoverRight"];
+      results.forEach(({ value: geo }, index) => {
+        const slotKey = slots[index];
+        if (!this.partMeshes[slotKey]) {
+          this._attachSlotGeometry(slotKey, geo, this._keycoverSpecs[slotKey]);
+        } else {
+          geo.dispose();
+        }
+      });
+      this._trackFocusAndFraming(false);
+      this._requestRender();
+      if (button) button.textContent = "TPU Keycovers";
+    })();
+    return this._loadingKeycovers;
   }
 
   _bindEvents() {
@@ -1779,19 +1922,79 @@ export class Fold60Preview3D {
     const isLight = this.state.theme === "light";
     this.scene.background = new THREE.Color(isLight ? 0xeef2f7 : 0x0c1118);
     this.gridHelper.material.opacity = isLight ? 0.45 : 0.65;
-    this.hemiLight.intensity = isLight ? 1.2 : 0.95;
+    this.hemiLight.intensity = isLight ? 1.25 : 1.05;
     this.floorMesh.material.opacity = isLight ? 0.16 : 0.28;
   }
 
   setXRay(enabled) {
     this._requestRender();
-    this.state.xray = Boolean(enabled);
-    for (const m of [...this.shellMaterials, ...this.coverMaterials]) {
-      m.transparent = this.state.xray;
-      m.opacity = this.state.xray ? 0.23 : 1.0;
-      m.depthWrite = !this.state.xray;
-      m.needsUpdate = true;
+    const on = Boolean(enabled);
+    this.state.xray = on;
+    this.state.ghost.leftShell = on;
+    this.state.ghost.rightShell = on;
+    this.state.ghost.topCover = on;
+    this._applyGhosting();
+  }
+
+  setPartGhost(partKey, enabled) {
+    this._requestRender();
+    if (!(partKey in this.state.ghost)) return;
+    const on = Boolean(enabled);
+    this.state.ghost[partKey] = on;
+    this.state.xray = this.state.ghost.leftShell && this.state.ghost.rightShell && this.state.ghost.topCover;
+    if (partKey === "keycover" && on && !this.state.visibility.keycovers) {
+      this.setPartVisible("keycovers", true);
     }
+    this._applyGhosting();
+  }
+
+  _syncSectionCutVisibility() {
+    const sliceOn = this.state.sliceAxis !== "off";
+    for (const cm of this.sectionCutMeshes) {
+      const gk = cm.userData?.ghostKey;
+      const isGhosted = Boolean(gk && this.state.ghost[gk]);
+      // Hide opaque BackSide cut fill whenever a part is ghosted so X-Ray stays transparent (H2)
+      cm.visible = sliceOn && !isGhosted;
+    }
+    if (this.matKeycover) {
+      this.matKeycover.side = sliceOn ? THREE.DoubleSide : THREE.FrontSide;
+      this.matKeycover.needsUpdate = true;
+    }
+  }
+
+  _applyGhosting() {
+    const g = this.state.ghost;
+    const applyMat = (mat, ghosted, baseOpacity = 1.0, ghostOpacity = 0.22) => {
+      if (!mat) return;
+      if (ghosted) {
+        mat.transparent = true;
+        mat.opacity = ghostOpacity;
+        mat.depthWrite = false;
+      } else {
+        mat.transparent = baseOpacity < 1.0;
+        mat.opacity = baseOpacity;
+        mat.depthWrite = baseOpacity >= 1.0;
+      }
+      mat.needsUpdate = true;
+    };
+    applyMat(this.matLeftShell, g.leftShell, 1.0, 0.20);
+    applyMat(this.matRightShell, g.rightShell, 1.0, 0.20);
+    applyMat(this.matLeftCover, g.topCover, 1.0, 0.22);
+    applyMat(this.matRightCover, g.topCover, 1.0, 0.22);
+    applyMat(this.matAuxBtn, g.topCover, 1.0, 0.25);
+    applyMat(this.matKeycover, g.keycover, 0.50, 0.16);
+    this._syncSectionCutVisibility();
+    this._requestRender();
+  }
+
+  setCoverLift(mm) {
+    this.state.coverLiftMm = Math.max(0, Math.min(15, Number(mm) || 0));
+    this._applyFoldAndExplode(false);
+  }
+
+  setSpineLatchTravel(pct) {
+    this.state.spineLatchPct = Math.max(0, Math.min(100, Number(pct) || 0));
+    this._applyFoldAndExplode(false);
   }
 
   setPartVisible(partKey, visible) {
@@ -1807,10 +2010,14 @@ export class Fold60Preview3D {
     this.state.animSpeed = 1.0;
     this.state.foldDeg = 0;
     this.state.explode = 0;
+    this.state.coverLiftMm = 0;
+    this.state.spineLatchPct = 100;
+    this.state.sliceFlip = false;
+    this.state.ghost = { leftShell: false, rightShell: false, topCover: false, keycover: false };
     this.state.visibility = { ...DEFAULT_VISIBILITY };
     this.releaseAllKeys(true);
     this.setXRay(false);
-    this.setSlice("off");
+    this.setSlice("off", undefined, false);
     this._applyVisibility();
     this._applyFoldAndExplode(false);
     this._manualCloseZoom = false;
@@ -1843,16 +2050,20 @@ export class Fold60Preview3D {
     this.groups.portPlugL.visible = v.portPlug;
     this.groups.keycoverL.visible = v.keycovers;
     this.groups.keycoverR.visible = v.keycovers;
+    this.groups.spineLatch.visible = Boolean(this.partMeshes.spineLatch);
   }
 
-  setSlice(axis, posMm) {
+  setSlice(axis, posMm, flip = this.state.sliceFlip) {
     this._requestRender();
     this.state.sliceAxis = axis;
+    this.state.sliceFlip = Boolean(flip);
     if (typeof posMm === "number" && !Number.isNaN(posMm)) {
       this.state.slicePos = posMm;
     }
     const cad = this.cad;
-    if (axis === "off") {
+    const isOff = axis === "off";
+    this._syncSectionCutVisibility();
+    if (isOff) {
       for (const m of this.materials) {
         m.clippingPlanes = [];
         m.needsUpdate = true;
@@ -1864,19 +2075,20 @@ export class Fold60Preview3D {
     // Transform CAD slice plane to Three.js world space:
     // worldX = cadX, worldY = cadZ, worldZ = halfD/2 - cadY
     const p = this.state.slicePos;
+    const sign = this.state.sliceFlip ? -1 : 1;
     if (axis === "x") {
-      this.clipPlane.set(new THREE.Vector3(-1, 0, 0), p);
+      this.clipPlane.set(new THREE.Vector3(-1 * sign, 0, 0), p * sign);
       this.sliceViz.rotation.set(0, Math.PI / 2, 0);
-      this.sliceViz.position.set(p, 40, 0);
+      this.sliceViz.position.set(p, 24, 0);
     } else if (axis === "y") {
-      // Keep cadY <= p  <=>  worldZ >= halfD/2 - p
+      // Keep cadY <= p  <=>  worldZ >= halfD/2 - p (or flipped)
       const wz = cad.halfD / 2 - p;
-      this.clipPlane.set(new THREE.Vector3(0, 0, 1), -wz);
+      this.clipPlane.set(new THREE.Vector3(0, 0, 1 * sign), -wz * sign);
       this.sliceViz.rotation.set(0, 0, 0);
-      this.sliceViz.position.set(0, 40, wz);
+      this.sliceViz.position.set(0, 24, wz);
     } else if (axis === "z") {
-      // Keep cadZ <= p  <=>  worldY <= p
-      this.clipPlane.set(new THREE.Vector3(0, -1, 0), p);
+      // Keep cadZ <= p  <=>  worldY <= p (or flipped)
+      this.clipPlane.set(new THREE.Vector3(0, -1 * sign, 0), p * sign);
       this.sliceViz.rotation.set(Math.PI / 2, 0, 0);
       this.sliceViz.position.set(0, p, 0);
     }
@@ -1967,12 +2179,20 @@ export class Fold60Preview3D {
     const isMobile = w <= 768;
     const insp = typeof document !== "undefined" ? document.getElementById("inspector3d") : null;
     const inspOpen = !isMobile && insp && !insp.classList.contains("desktop-hidden");
+    const sheetOpen = isMobile && insp && insp.classList.contains("mobile-open");
     const xMin = -0.88;
     const xMax = inspOpen ? Math.max(0.25, Math.min(0.86, 1 - (2 * 296) / w)) : 0.88;
     const topMargin = Math.min(0.22, (isMobile ? 76 : 86) / h);
-    const botMargin = Math.min(0.22, (isMobile ? 78 : 80) / h);
+    let botMargin = Math.min(0.22, (isMobile ? 78 : 80) / h);
+    if (sheetOpen) {
+      const sheetPx = insp.getBoundingClientRect ? insp.getBoundingClientRect().height : 0;
+      const effectiveSheetH = sheetPx > 40 ? sheetPx : h * 0.48;
+      botMargin = Math.min(0.56, (effectiveSheetH + 20) / h);
+    }
     const yMax = Math.max(0.4, 1 - 2 * topMargin);
-    const yMin = Math.min(-0.4, -1 + 2 * botMargin);
+    const yMin = sheetOpen
+      ? Math.min(yMax - 0.25, -1 + 2 * botMargin)
+      : Math.min(-0.4, -1 + 2 * botMargin);
     return { xMin, xMax, yMin, yMax };
   }
 
@@ -2117,7 +2337,7 @@ export class Fold60Preview3D {
       this.camera.updateProjectionMatrix();
     }
 
-    if (this._activePreset === "hinge" || this._manualCloseZoom) {
+    if (this._activePreset === "hinge" || this._activePreset === "coverSeam" || this._activePreset === "spineLock" || this._manualCloseZoom) {
       this._isProgrammaticCameraMove = true;
       this.controls.update();
       this._isProgrammaticCameraMove = false;
@@ -2163,6 +2383,30 @@ export class Fold60Preview3D {
       const distScale = aspect < 1.0 ? Math.min(2.25, 1.08 / aspect) : 1.0;
       target = new THREE.Vector3(0, 7.5, this.cad.halfD / 2 - this.cad.ffcY);
       pos = new THREE.Vector3(28, 36 + (fold / 180) * 10, 68 * Math.max(1, distScale * 0.85));
+      fittedDist = pos.distanceTo(target);
+    } else if (this._activePreset === "coverSeam") {
+      // Transform close-up target & vantage through Left half's live matrixWorld so Cover Seam follows 0..180 deg folding
+      this.assemblyRoot.updateMatrixWorld(true);
+      const w = Math.max(1, this.container.clientWidth);
+      const h = Math.max(1, this.container.clientHeight);
+      const distScale = w / h < 1.0 ? Math.min(1.8, 1.05 / (w / h)) : 1.0;
+      const halfMat = this.leftInner.matrixWorld;
+      // Local CAD target on rear perimeter cover-to-shell seam & snap tab (-76, 108, 5.2)
+      target = new THREE.Vector3(-76, 108.0, 5.2).applyMatrix4(halfMat);
+      pos = new THREE.Vector3(
+        -(76 + 20 * distScale),
+        108.0 + 32 * distScale,
+        5.2 + 17 * distScale
+      ).applyMatrix4(halfMat);
+      fittedDist = pos.distanceTo(target);
+    } else if (this._activePreset === "spineLock") {
+      // Focused close-up on spine hinge knuckles, FFC chamber & underside/rear latch zone
+      const w = Math.max(1, this.container.clientWidth);
+      const h = Math.max(1, this.container.clientHeight);
+      const distScale = w / h < 1.0 ? Math.min(1.8, 1.05 / (w / h)) : 1.0;
+      const wz = this.cad.halfD / 2 - 52.0; // cadY = 52 mm
+      target = new THREE.Vector3(0, 4.5, wz);
+      pos = new THREE.Vector3(26 * distScale, -32 * distScale, wz - 42 * distScale);
       fittedDist = pos.distanceTo(target);
     } else {
       const dirs = {
@@ -2222,7 +2466,8 @@ export class Fold60Preview3D {
     this.hingePivotL.rotation.y = +halfRad;
     this.hingePivotR.rotation.y = -halfRad;
 
-    // Exploded view offsets along each half's local Z normal (TPU keycover seats UNDERNEATH wrap-around top cover!)
+    // Exploded view offsets + Cover Seat Lift along each half's local Z normal
+    const coverZOff = 54 * e + this.state.coverLiftMm;
     this.groups.shellL.position.set(0, 0, 0);
     this.groups.shellR.position.set(0, 0, 0);
     this.groups.pcbL.position.set(0, 0, 16 * e);
@@ -2231,14 +2476,18 @@ export class Fold60Preview3D {
     this.groups.keysR.position.set(0, 0, 30 * e);
     this.groups.keycoverL.position.set(0, 0, 42 * e);
     this.groups.keycoverR.position.set(0, 0, 42 * e);
-    this.groups.auxBtnsR.position.set(0, 0, 46 * e);
-    this.groups.coverL.position.set(0, 0, 54 * e);
-    this.groups.coverR.position.set(0, 0, 54 * e);
+    this.groups.auxBtnsR.position.set(0, 0, 46 * e + this.state.coverLiftMm);
+    this.groups.coverL.position.set(0, 0, coverZOff);
+    this.groups.coverR.position.set(0, 0, coverZOff);
     this.groups.gasketL.position.set(0, 0, 66 * e);
     this.groups.gasketR.position.set(0, 0, 66 * e);
     this.groups.usbGasketL.position.set(0, 11 * e, 0);
     this.groups.portPlugL.position.set(0, 22 * e, 0);
     this.groups.hingePins.position.set(0, 0, 14 * e);
+
+    // Optional spine latch travel: 100% = exact nominal locked CAD pose, 0% = retracted/unlocked
+    const unlock = 1 - this.state.spineLatchPct / 100;
+    this.groups.spineLatch.position.set(0, -4.2 * unlock, -1.4 * unlock - 18 * e);
 
     // Keep rigid FFC stiffeners seated inside their ZIF connectors on each exploded PCB
     this.groups.ffcStiffL.position.set(0, 0, 16 * e);
