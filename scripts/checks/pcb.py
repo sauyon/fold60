@@ -17,7 +17,7 @@ from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import linemerge, unary_union
 
 from checks import ok, fail
-from kicad_io import gerber_component_flash_bboxes, read_board, edge_cuts, parse_kicad_pcb
+from kicad_io import gerber_component_flash_bboxes, read_board, edge_cuts, parse_kicad_pcb, parse_sexp
 from board_data import (
     ANT_KEEPOUT_ERG, CAP, CAP_R, COVER_PTS_L, DX_LEFT_PANEL, DX_RIGHT_PANEL,
     E73_BELLY_KEEPOUT_ERG, LIPO_CUTOUT_CX, LIPO_CUTOUT_CY, LIPO_CUTOUT_H, LIPO_CUTOUT_W,
@@ -1186,12 +1186,152 @@ def verify_pcb_geometry(left, right, panel_pcb):
     if min_panel_cu_edge < 0.295:
         fail(f"Panel global copper-to-standalone-edge setback {min_panel_cu_edge:.4f} mm (< 0.295 mm)!")
 
+    verify_mousebite_keepouts_and_copper_clearance(
+        os.path.join(ROOT, "ergogen/output/pcbs/fold60_left.kicad_pcb"),
+        os.path.join(ROOT, "ergogen/output/pcbs/fold60_right.kicad_pcb"),
+        panel_pcb,
+    )
+
     ok(
         f"Panel mousebites ({len(mb_holes)} drills): 100% recessed (max edge offset {max_protrusion:+.2f} mm <= 0), "
         f"min SMT pad-to-hole = {min_smt_mb:.2f} mm (>= 3.00 mm, worst {worst_smt_mb[1]} vs {worst_smt_mb[0]}), "
         f"22-root copper setback = {min_root_cu_edge:.4f} mm (>= 0.300 mm), "
         f"3x rail fiducials >= 4.00 mm from rail edges"
     )
+
+
+def verify_mousebite_keepouts_and_copper_clearance(left_path, right_path, panel_pcb, min_cu_drill=0.42):
+    """Verify every standalone MB_ROOT_KEEPOUT_* circle aligns (<= 0.05 mm) with the real panel mousebite
+    drills, and every panel F.Cu/B.Cu pour, track, and via clears all 88 mousebite drill edges by >= 0.42 mm."""
+    mb_drills = []
+    for f in panel_pcb["fps"]:
+        if f["ref"].startswith("MB_"):
+            for p in f["pads"]:
+                if p["type"] == "np_thru_hole":
+                    mb_drills.append((f["ref"], p["ex"], p["ey"], p["drill"] / 2.0))
+    if len(mb_drills) != 88:
+        fail(f"Panel expected 88 mousebite NPTH drills, got {len(mb_drills)}")
+
+    # 1. Verify standalone MB_ROOT_KEEPOUT_1..44 alignment against actual panel mousebite drill coordinates
+    for side, pcb_path, dx_off in (("left", left_path, DX_LEFT_PANEL), ("right", right_path, DX_RIGHT_PANEL)):
+        root = parse_sexp(Path(pcb_path).read_text(encoding="utf-8"))
+        ko_centers = []
+        for z in root.children("zone"):
+            nm = z.value("name", "")
+            if nm.startswith("MB_ROOT_KEEPOUT_"):
+                poly = z.child("polygon")
+                pts = poly.child("pts") if poly else None
+                if pts is None:
+                    fail(f"{side} {nm} missing polygon pts")
+                xs, ys = [], []
+                for xy in pts.children("xy"):
+                    xs.append(float(xy[1]))
+                    ys.append(-float(xy[2]))
+                ko_centers.append((nm, sum(xs) / len(xs), sum(ys) / len(ys)))
+        if len(ko_centers) != 44:
+            fail(f"{side} PCB expected 44 MB_ROOT_KEEPOUT_* zones, found {len(ko_centers)}")
+        side_drills = [
+            (ref, mx - dx_off, my)
+            for ref, mx, my, _ in mb_drills
+            if (mx < 0.0 if side == "left" else mx > 0.0)
+        ]
+        if len(side_drills) != 44:
+            fail(f"Panel expected 44 {side} mousebite drills, found {len(side_drills)}")
+        for ref, hx, hy in side_drills:
+            best = min(math.hypot(cx - hx, cy - hy) for _, cx, cy in ko_centers)
+            if best > 0.05 + 1e-4:
+                fail(
+                    f"{side} PCB MB_ROOT_KEEPOUT misaligned with panel drill {ref} @ ({hx:.2f}, {hy:.2f}): "
+                    f"nearest keepout center is {best:.3f} mm away (> 0.05 mm)"
+                )
+
+    # 2. Verify >= 0.42 mm copper-to-mousebite-drill-edge clearance across ALL 88 drills (pours, tracks, vias)
+    min_d = 999.0
+    worst = ""
+    for lyr, net, poly in panel_pcb["filled_pours"]:
+        if lyr not in ("F.Cu", "B.Cu"):
+            continue
+        for ref, mx, my, mr in mb_drills:
+            d = poly.distance(Point(mx, my)) - mr
+            if d < min_d:
+                min_d = d
+                worst = f"{lyr} {net} pour vs {ref}"
+    for s in panel_pcb["segments"]:
+        ls = LineString([(s["x1"], s["y1"]), (s["x2"], s["y2"])])
+        sw = s["width"] / 2.0
+        for ref, mx, my, mr in mb_drills:
+            d = ls.distance(Point(mx, my)) - mr - sw
+            if d < min_d:
+                min_d = d
+                worst = f"{s['layer']} {s['net']} track vs {ref}"
+    for v in panel_pcb["vias_full"]:
+        vp = Point(v["ex"], v["ey"])
+        vr = v["size"] / 2.0
+        for ref, mx, my, mr in mb_drills:
+            d = vp.distance(Point(mx, my)) - mr - vr
+            if d < min_d:
+                min_d = d
+                worst = f"via {v['net']} vs {ref}"
+    if min_d < min_cu_drill - 1e-4:
+        fail(
+            f"Panel copper-to-mousebite-drill clearance too tight: {worst} is {min_d:.4f} mm "
+            f"(< {min_cu_drill:.2f} mm)"
+        )
+    ok(f"Panel mousebite keepouts & drill clearance: 88/88 MB_ROOT_KEEPOUT aligned (<= 0.05 mm), min copper-to-drill-edge = {min_d:.4f} mm (>= {min_cu_drill:.2f} mm, worst {worst})")
+
+
+def verify_matte_black_soldermask(name, pcb_path):
+    """Verify Matte Black soldermask, White silkscreen, and ENIG copper finish in both the KiCad PCB
+    S-expression and plotted -job.gbrjob, rejecting missing, non-matching, or duplicate entries."""
+    root = parse_sexp(Path(pcb_path).read_text(encoding="utf-8"))
+    setup = root.child("setup")
+    stackup = setup.child("stackup") if setup else None
+    if stackup is None:
+        fail(f"fold60_{name}.kicad_pcb missing (setup (stackup ...)) block for Matte Black soldermask")
+    finish = stackup.value("copper_finish", "")
+    if finish != "ENIG":
+        fail(f"fold60_{name}.kicad_pcb stackup copper_finish is {finish!r}, expected 'ENIG'")
+    expected_pcb_layers = {
+        "F.Mask": "Black",
+        "B.Mask": "Black",
+        "F.SilkS": "White",
+        "B.SilkS": "White",
+    }
+    seen_pcb = {}
+    for lyr in stackup.children("layer"):
+        lname = lyr[1] if len(lyr) > 1 else ""
+        if lname in expected_pcb_layers:
+            col = lyr.value("color", "")
+            if lname in seen_pcb:
+                fail(f"fold60_{name}.kicad_pcb duplicate stackup entry for {lname} ({seen_pcb[lname]!r} vs {col!r})")
+            seen_pcb[lname] = col
+    for lname, exp_col in expected_pcb_layers.items():
+        if seen_pcb.get(lname) != exp_col:
+            kind = "soldermask" if "Mask" in lname else "silkscreen"
+            fail(f"fold60_{name}.kicad_pcb {lname} {kind} color is {seen_pcb.get(lname)!r}, expected {exp_col!r}")
+
+    gbrjob = json.loads(fab_gerber_text(name, "-job.gbrjob"))
+    job_finish = gbrjob.get("GeneralSpecs", {}).get("Finish", "")
+    if job_finish != "ENIG":
+        fail(f"fold60_{name}-job.gbrjob GeneralSpecs Finish is {job_finish!r}, expected 'ENIG'")
+    ms = gbrjob.get("MaterialStackup", [])
+    expected_job = {
+        ("SolderMask", "Top Solder Mask"): "Black",
+        ("SolderMask", "Bottom Solder Mask"): "Black",
+        ("Legend", "Top Silk Screen"): "White",
+        ("Legend", "Bottom Silk Screen"): "White",
+    }
+    seen_job = {}
+    for m in ms:
+        key = (m.get("Type"), m.get("Name"))
+        if key in expected_job:
+            col = m.get("Color")
+            if key in seen_job:
+                fail(f"fold60_{name}-job.gbrjob duplicate MaterialStackup entry for {key[1]} ({seen_job[key]!r} vs {col!r})")
+            seen_job[key] = col
+    for key, exp_col in expected_job.items():
+        if seen_job.get(key) != exp_col:
+            fail(f"fold60_{name}-job.gbrjob {key[1]} color is {seen_job.get(key)!r}, expected {exp_col!r}")
 
 
 def verify_drc_and_fab(left, right, panel):
@@ -1238,7 +1378,10 @@ def verify_drc_and_fab(left, right, panel):
             fail(f"fold60_{name}.kicad_pro silk/text minimums below 1.0/0.15/0.15 mm: {rules}")
 
         verify_gerber_zip(name)
+        pcb_path = os.path.join(ROOT, "fab" if name == "panel" else "ergogen/output/pcbs", f"fold60_{name}.kicad_pcb")
+        verify_matte_black_soldermask(name, pcb_path)
         ok(f"fold60_{name:5s}: DRC = 0/0/0 (KiCad {data.get('kicad_version', '?')}, mask/courtyard/silk rules ENABLED); "
+           f"Matte Black soldermask stackup & gbrjob verified; "
            f"Gerber ZIP CRCs passed, exactly {len(GERBER_ZIP_FILES)} files including F.Paste and PTH/NPTH")
 
     # Direct Gerber-level regression check for SW_PWR1 B.SilkS polarity ("<- OFF | ON ->"):

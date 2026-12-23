@@ -202,16 +202,18 @@ outlines:
         shift: [0, 56.5]
       size: [0.6, 113.0]
 
-  # Left half trapezoidal shell outer outline (148.0 x 109.0 mm, 90.2% of BK06 area!)
+  # Left half tightened 2-segment convex front thumb arc + straight SW diagonal chamfer (150.5 x 113.0 mm)
   shell_left:
     - what: polygon
       points:
         - ref: origin_c_r
           shift: [0.0, 0.0]
         - ref: origin_c_r
-          shift: [-56.0, 0.0]
+          shift: [-45.5, 0.0]
         - ref: origin_c_r
-          shift: [-105.5, 11.0]
+          shift: [-70.5, 5.0]
+        - ref: origin_c_r
+          shift: [-116.2, 18.5]
         - ref: origin_c_r
           shift: [-150.5, 42.5]
         - ref: origin_c_r
@@ -228,9 +230,11 @@ outlines:
         - ref: origin_c_r
           shift: [0.0, 0.0]
         - ref: origin_c_r
-          shift: [56.0, 0.0]
+          shift: [45.5, 0.0]
         - ref: origin_c_r
-          shift: [105.5, 11.0]
+          shift: [70.5, 5.0]
+        - ref: origin_c_r
+          shift: [116.2, 18.5]
         - ref: origin_c_r
           shift: [150.5, 42.5]
         - ref: origin_c_r
@@ -318,16 +322,18 @@ outlines:
       size: [21.2, 32.6]
       fillet: 1.2
 
-  # Left master PCB outline (with PWR/USB rear tabs, 4x magnet boss notches, and LiPo cutout)
+  # Left master PCB outline (tightened 2-segment front thumb arc, PWR/USB rear tabs, 4x magnet boss notches, and LiPo cutout)
   pcb_left:
     - what: polygon
       points:
         - ref: origin_c_r
           shift: [-4.5, 2.5]
         - ref: origin_c_r
-          shift: [-55.5, 2.5]
+          shift: [-45.25, 2.5]
         - ref: origin_c_r
-          shift: [-104.5, 13.35]
+          shift: [-69.90, 7.43]
+        - ref: origin_c_r
+          shift: [-115.11, 20.78]
         - ref: origin_c_r
           shift: [-147.75, 43.65]
         - ref: origin_c_r
@@ -355,16 +361,18 @@ outlines:
       size: [9.0, 40.0]
       fillet: 1.0
 
-  # Right PCB outline (with 4x magnet boss notches and lock-dock cutout)
+  # Right PCB outline (tightened 2-segment front thumb arc, 4x magnet boss notches and lock-dock cutout)
   pcb_right:
     - what: polygon
       points:
         - ref: origin_c_r
           shift: [4.5, 2.5]
         - ref: origin_c_r
-          shift: [55.5, 2.5]
+          shift: [45.25, 2.5]
         - ref: origin_c_r
-          shift: [104.5, 13.35]
+          shift: [69.90, 7.43]
+        - ref: origin_c_r
+          shift: [115.11, 20.78]
         - ref: origin_c_r
           shift: [147.75, 43.65]
         - ref: origin_c_r

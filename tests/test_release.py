@@ -190,6 +190,82 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(VerificationError, "duplicate"):
             pcb.verify_population("right", self.boards["right"], bom, read_csv("right", "cpl"))
 
+    def test_matte_black_soldermask_catches_green(self):
+        for name in ("left", "right", "panel"):
+            pcb_path = ROOT / ("fab" if name == "panel" else "ergogen/output/pcbs") / f"fold60_{name}.kicad_pcb"
+            pcb.verify_matte_black_soldermask(name, pcb_path)
+
+        left_path = ROOT / "ergogen/output/pcbs/fold60_left.kicad_pcb"
+        base_txt = left_path.read_text(encoding="utf-8")
+        # 1. Mutating F.Mask color from Black to Green in the KiCad PCB must fail.
+        with tempfile.TemporaryDirectory() as td:
+            mut = Path(td) / "fold60_left.kicad_pcb"
+            mut.write_text(base_txt.replace('(color "Black")', '(color "Green")', 1), encoding="utf-8")
+            with self.assertRaisesRegex(VerificationError, "F\\.Mask soldermask color"):
+                pcb.verify_matte_black_soldermask("left", mut)
+
+            # 2. Mutating F.SilkS from White to Black must fail.
+            mut.write_text(base_txt.replace('(color "White")', '(color "Black")', 1), encoding="utf-8")
+            with self.assertRaisesRegex(VerificationError, "silkscreen color"):
+                pcb.verify_matte_black_soldermask("left", mut)
+
+            # 3. Mutating copper_finish from ENIG to HASL must fail.
+            mut.write_text(base_txt.replace('(copper_finish "ENIG")', '(copper_finish "HASL")', 1), encoding="utf-8")
+            with self.assertRaisesRegex(VerificationError, "copper_finish"):
+                pcb.verify_matte_black_soldermask("left", mut)
+
+            # 4. Duplicate conflicting F.Mask entry in stackup must fail.
+            dup_txt = base_txt.replace(
+                '(layer "F.Mask"',
+                '(layer "F.Mask" (type "Top Solder Mask") (color "Green"))\n\t\t(layer "F.Mask"',
+                1,
+            )
+            self.assertNotEqual(dup_txt, base_txt)
+            mut.write_text(dup_txt, encoding="utf-8")
+            with self.assertRaisesRegex(VerificationError, "duplicate stackup entry for F\\.Mask"):
+                pcb.verify_matte_black_soldermask("left", mut)
+
+        # 5. Mutating Top Solder Mask, Silk Screen, Finish, or duplicate mask in -job.gbrjob must fail.
+        orig_gbrjob = pcb.fab_gerber_text("left", "-job.gbrjob")
+        for old, new, rx in (
+            ('"Color": "Black"', '"Color": "Green"', "Top Solder Mask color"),
+            ('"Color": "White"', '"Color": "Black"', "Top Silk Screen color"),
+            ('"Finish": "ENIG"', '"Finish": "HASL"', "GeneralSpecs Finish"),
+        ):
+            with self.subTest(old=old), patch.object(pcb, "fab_gerber_text", return_value=orig_gbrjob.replace(old, new, 1)):
+                with self.assertRaisesRegex(VerificationError, rx):
+                    pcb.verify_matte_black_soldermask("left", left_path)
+        dup_job = json.loads(orig_gbrjob)
+        dup_job["MaterialStackup"].append({"Type": "SolderMask", "Name": "Top Solder Mask", "Color": "Green"})
+        with patch.object(pcb, "fab_gerber_text", return_value=json.dumps(dup_job)):
+            with self.assertRaisesRegex(VerificationError, "duplicate MaterialStackup entry"):
+                pcb.verify_matte_black_soldermask("left", left_path)
+
+    def test_mousebite_keepout_and_copper_clearance_catches_drift(self):
+        from shapely.geometry import Point
+
+        left_path = ROOT / "ergogen/output/pcbs/fold60_left.kicad_pcb"
+        right_path = ROOT / "ergogen/output/pcbs/fold60_right.kicad_pcb"
+        pcb.verify_mousebite_keepouts_and_copper_clearance(left_path, right_path, self.boards["panel"])
+
+        # 1. Deleting/renaming one MB_ROOT_KEEPOUT zone on Left must fail.
+        base_txt = left_path.read_text(encoding="utf-8")
+        with tempfile.TemporaryDirectory() as td:
+            mut = Path(td) / "fold60_left.kicad_pcb"
+            mut.write_text(base_txt.replace('"MB_ROOT_KEEPOUT_21"', '"STALE_KO_21"', 1), encoding="utf-8")
+            with self.assertRaisesRegex(VerificationError, "expected 44 MB_ROOT_KEEPOUT"):
+                pcb.verify_mousebite_keepouts_and_copper_clearance(mut, right_path, self.boards["panel"])
+
+        # 2. Copper pour encroaching to 0.25 mm from a panel mousebite drill must fail (>= 0.42 mm floor).
+        mb_fp = next(f for f in self.boards["panel"]["fps"] if f["ref"].startswith("MB_B5"))
+        pad0 = next(p for p in mb_fp["pads"] if p["type"] == "np_thru_hole")
+        bad_panel = dict(self.boards["panel"])
+        bad_panel["filled_pours"] = list(self.boards["panel"]["filled_pours"]) + [
+            ("B.Cu", "L_GND", Point(pad0["ex"] + 0.55, pad0["ey"]).buffer(0.05))
+        ]
+        with self.assertRaisesRegex(VerificationError, "copper-to-mousebite-drill clearance"):
+            pcb.verify_mousebite_keepouts_and_copper_clearance(left_path, right_path, bad_panel)
+
 
 class AssemblyTests(unittest.TestCase):
     def test_tolerance_pass(self):
@@ -325,6 +401,52 @@ class AssemblyTests(unittest.TestCase):
             breached_kc = to_trimesh(assembly.solid(kc) - assembly.solid(hole))
             with self.subTest(side=side, mode="daylight"), self.assertRaisesRegex(VerificationError, "daylight aperture breach"):
                 assembly.verify_alpha_thumb_divider(side, sh, cov, breached_kc)
+
+    def test_front_thumb_retention_catches_regressions(self):
+        def to_trimesh(m):
+            out = m.to_mesh()
+            return trimesh.Trimesh(vertices=out.vert_properties[:, :3], faces=out.tri_verts, process=True)
+
+        for side in ("left", "right"):
+            sgn = 1.0 if side == "left" else -1.0
+            sh = assembly.load_m(f"fold60_{side}_shell.stl")
+            cov = assembly.seated_mesh(f"fold60_{side}_cover.stl", assembly.COVER_T - 0.25, assembly.SLAB_H - assembly.COVER_T)
+            kc = assembly.seated_mesh(f"fold60_tpu_keycover_{side}.stl", assembly.TPU_DOME_H, assembly.TPU_BASE_Z)
+            assembly.verify_front_thumb_retention(side, sh, cov, kc)
+
+            # 1. Filling the t0 front shell locking groove must be caught.
+            ang_seg2 = float(np.arctan2(13.5, -45.7)) * sgn
+            plug = trimesh.creation.box([3.0, 1.5, 1.2])
+            plug.apply_transform(trimesh.transformations.rotation_matrix(ang_seg2, [0, 0, 1]))
+            plug.apply_translation([-94.35 * sgn, 13.35, 3.45])
+            filled_sh = to_trimesh(assembly.solid(sh) + assembly.solid(plug))
+            with self.subTest(side=side, mode="filled_groove"), self.assertRaisesRegex(VerificationError, "groove depth"):
+                assembly.verify_front_thumb_retention(side, filled_sh, cov, kc)
+
+            # 2. Local thinning of the TPU neck right at the tilted S28 corner (|X|=27.5) must be caught by dense sampling.
+            thin = trimesh.creation.box([2.0, 0.30, 1.5]).apply_translation([-27.5 * sgn, 2.35, 4.65])
+            thinned_kc = to_trimesh(assembly.solid(kc) - assembly.solid(thin))
+            with self.subTest(side=side, mode="s28_neck_thin"), self.assertRaisesRegex(VerificationError, "neck thickness"):
+                assembly.verify_front_thumb_retention(side, sh, cov, thinned_kc)
+
+            # 3. Missing mid-span bead chunk (between discrete key centers) must be caught by dense sampling.
+            chunk = trimesh.creation.box([3.0, 4.0, 2.0]).apply_translation([-26.0 * sgn, 1.5, 3.45])
+            chunked_kc = to_trimesh(assembly.solid(kc) - assembly.solid(chunk))
+            with self.subTest(side=side, mode="missing_chunk"), self.assertRaisesRegex(VerificationError, "missing captive TPU|bead core|undercut"):
+                assembly.verify_front_thumb_retention(side, sh, cov, chunked_kc)
+
+            # 4. Removing the Option C t0-West rigid cover corner brow must be caught.
+            brow_cut = trimesh.creation.box([10.0, 10.0, 1.0]).apply_translation([-102.1 * sgn, 20.2, 5.15])
+            trimmed_cov = to_trimesh(assembly.solid(cov) - assembly.solid(brow_cut))
+            with self.subTest(side=side, mode="missing_brow"), self.assertRaisesRegex(VerificationError, "corner baffle"):
+                assembly.verify_front_thumb_retention(side, sh, trimmed_cov, kc)
+
+            # 5. Opening a vertical daylight slit at the t4-East ramp foot (-9.40, 1.69) must be caught.
+            slit_cut = trimesh.creation.box([1.2, 0.6, 8.0]).apply_translation([-9.40 * sgn, 1.69, 4.0])
+            slit_kc = to_trimesh(assembly.solid(kc) - assembly.solid(slit_cut))
+            slit_cov = to_trimesh(assembly.solid(cov) - assembly.solid(slit_cut))
+            with self.subTest(side=side, mode="ramp_foot_slit"), self.assertRaisesRegex(VerificationError, "ramp-foot spill-seal daylight slit"):
+                assembly.verify_front_thumb_retention(side, sh, slit_cov, slit_kc)
 
     def test_seated_pcb_floor_boss(self):
         board = parse_kicad_pcb(ROOT / "ergogen/output/pcbs/fold60_left.kicad_pcb")

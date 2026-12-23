@@ -148,18 +148,31 @@ def get_recessed_mousebite_holes_board_erg(side):
             off = (i - half) * pitch
             holes.append((tx_p + off - dx, 110.35))
 
-    # 2. Bottom rail flat tabs (3 per half, centered under switch pad-free windows)
-    for bx_p in (sgn * 14.0, sgn * 32.0, sgn * 50.0):
+    # 2. Bottom rail flat tabs (2 per half, centered under t4/t3 switch pad-free windows on flat y=2.50 edge [-4.5..-45.25])
+    for bx_p in (sgn * 14.0, sgn * 32.0):
         for i in range(n_holes):
             off = (i - half) * pitch
             holes.append((bx_p + off - dx, 2.65))
 
-    # 3. Bottom rail outer slanted-edge support tab (1 per half @ x_board = +/-94.50, x_panel = +/-91.50)
-    #    Left edge (-55.5, 2.5) -> (-104.5, 13.35)
-    e1_dx, e1_dy = 104.5 - 55.5, 13.35 - 2.5
+    # 2b. Bottom rail Seg-1 slanted tab (1 per half @ x_board = +/-54.0, x_panel = +/-51.0, >= 3.99 mm clear of S27!)
+    #     Left Seg-1 edge (-45.25, 2.50) -> (-69.90, 7.43)
+    s1_dx, s1_dy = 69.90 - 45.25, 7.43 - 2.50
+    s1_len = math.hypot(s1_dx, s1_dy)
+    xb1 = sgn * 54.0
+    yb1 = 2.50 + (54.0 - 45.25) * s1_dy / s1_dx
+    t1x, t1y = sgn * s1_dx / s1_len, s1_dy / s1_len
+    n1x, n1y = -sgn * s1_dy / s1_len, s1_dx / s1_len
+    cx_b1, cy_b1 = xb1 + 0.15 * n1x, yb1 + 0.15 * n1y
+    for i in range(n_holes):
+        off = (i - half) * pitch
+        holes.append((cx_b1 + off * t1x, cy_b1 + off * t1y))
+
+    # 3. Bottom rail outer Seg-2 slanted-edge support tab (1 per half @ x_board = +/-92.5, x_panel = +/-89.5, >= 3.68 mm clear of S25!)
+    #    Left Seg-2 edge (-69.90, 7.43) -> (-115.11, 20.78)
+    e1_dx, e1_dy = 115.11 - 69.90, 20.78 - 7.43
     e1_len = math.hypot(e1_dx, e1_dy)
-    xb0 = sgn * 94.5
-    yb0 = 2.5 + (94.5 - 55.5) * e1_dy / e1_dx
+    xb0 = sgn * 92.5
+    yb0 = 7.43 + (92.5 - 69.90) * e1_dy / e1_dx
     tx_u, ty_u = sgn * e1_dx / e1_len, e1_dy / e1_len
     nx_u, ny_u = -sgn * e1_dy / e1_len, e1_dx / e1_len
     cx_b, cy_b = xb0 + 0.15 * nx_u, yb0 + 0.15 * ny_u
@@ -180,14 +193,14 @@ def get_recessed_mousebite_holes_board_erg(side):
         off = (i - half) * pitch
         holes.append((cx_s + off * stx, cy_s + off * sty))
 
-    # 4b. Outer wing-tip chamfer support tab (1 per half @ s = 44.0 along (-104.5,13.35)->(-147.75,43.65))
-    #     Sits at (+/-140.54, 38.60) -> >= 4.4 mm from every SMT pad and >= 4.8 mm from MAG0!
-    e2_dx, e2_dy = 147.75 - 104.5, 43.65 - 13.35
+    # 4b. Outer wing-tip chamfer support tab (1 per half @ s = 31.05 along (-115.11,20.78)->(-147.75,43.65))
+    #     Identical physical center (+/-140.54, 38.60) -> >= 4.4 mm from every SMT pad and >= 4.8 mm from MAG0!
+    e2_dx, e2_dy = 147.75 - 115.11, 43.65 - 20.78
     e2_len = math.hypot(e2_dx, e2_dy)
     wtx, wty = sgn * e2_dx / e2_len, e2_dy / e2_len
     wnx, wny = -sgn * e2_dy / e2_len, e2_dx / e2_len
-    xw0 = sgn * (104.5 + 44.0 * e2_dx / e2_len)
-    yw0 = 13.35 + 44.0 * e2_dy / e2_len
+    xw0 = sgn * (115.11 + 31.05 * e2_dx / e2_len)
+    yw0 = 20.78 + 31.05 * e2_dy / e2_len
     cx_w, cy_w = xw0 + 0.15 * wnx, yw0 + 0.15 * wny
     for i in range(n_holes):
         off = (i - half) * pitch
@@ -340,10 +353,28 @@ def make_kicad_pro(pro_path, side="left"):
         json.dump(pro, f, indent=2)
 
 
+MATTE_BLACK_STACKUP_SEXP = """\t\t(stackup
+\t\t\t(layer "F.SilkS" (type "Top Silk Screen") (color "White"))
+\t\t\t(layer "F.Paste" (type "Top Solder Paste"))
+\t\t\t(layer "F.Mask" (type "Top Solder Mask") (color "Black") (thickness 0.01))
+\t\t\t(layer "F.Cu" (type "copper") (thickness 0.035))
+\t\t\t(layer "dielectric 1" (type "core") (thickness 0.91) (material "FR4") (epsilon_r 4.5) (loss_tangent 0.02))
+\t\t\t(layer "B.Cu" (type "copper") (thickness 0.035))
+\t\t\t(layer "B.Mask" (type "Bottom Solder Mask") (color "Black") (thickness 0.01))
+\t\t\t(layer "B.Paste" (type "Bottom Solder Paste"))
+\t\t\t(layer "B.SilkS" (type "Bottom Silk Screen") (color "White"))
+\t\t\t(copper_finish "ENIG")
+\t\t\t(dielectric_constraints no)
+\t\t)
+"""
+
+
 def patch_board_thickness(pcb_path):
-    """Ensure (general (thickness 1.0)) is set in raw .kicad_pcb file."""
+    """Ensure 1.0 mm thickness and Matte Black soldermask + ENIG stackup are set in raw .kicad_pcb."""
     txt = open(pcb_path, "r", encoding="utf-8").read()
     txt = re.sub(r"\(thickness\s+[\d.]+\)", "(thickness 1.0)", txt, count=1)
+    if "(stackup" not in txt:
+        txt = re.sub(r"(\(setup\s*\n)", r"\1" + MATTE_BLACK_STACKUP_SEXP, txt, count=1)
     with open(pcb_path, "w", encoding="utf-8") as f:
         f.write(txt)
 
@@ -969,9 +1000,9 @@ def run_freerouting(dsn_path, ses_path, passes=60):
     ]
     print(f"  Running Freerouting ({passes} passes, single-thread deterministic): {' '.join(cmd)}", flush=True)
     try:
-        res = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=120)
+        res = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=300)
     except subprocess.TimeoutExpired:
-        print("    [WARN] Freerouting timed out after 120s; retrying next attempt", flush=True)
+        print("    [WARN] Freerouting timed out after 300s; retrying next attempt", flush=True)
         return 999
     unrouted = None
     for line in (res.stdout + "\n" + res.stderr).splitlines():

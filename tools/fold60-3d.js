@@ -874,9 +874,9 @@ export class Fold60Preview3D {
     );
     this.matPcb = this._regMat(
       new THREE.MeshStandardMaterial({
-        color: 0x0d5938,
-        roughness: 0.44,
-        metalness: 0.08,
+        color: 0x161a20,
+        roughness: 0.68,
+        metalness: 0.06,
       })
     );
     this.matGold = this._regMat(

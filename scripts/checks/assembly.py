@@ -555,6 +555,167 @@ def verify_keycover_bellows(side, board, keycover_mesh):
     )
 
 
+def verify_front_thumb_retention(side, shell_mesh, cover_mesh, keycover_mesh):
+    """Verify Option C hardened front thumb TPU retention densely (<= 0.5 mm step across ALL 3 front segments, t0..t4):
+    - Continuous 45-deg front shell locking groove (>= 0.50 mm deep, >= 1.00 mm outer PETG wall behind).
+    - Continuous solid captive TPU front retention bead (>= 0.75 mm neck incl. S28 corner, >= 1.35 mm solid core,
+      >= 0.45 mm positive undercut, <= 40.0 deg inverted flare slope, zero missing bead chunks).
+    - Option C overlapping rigid PETG cover corner clamping baffles at both t0-West and t4-East dip ramps (z <= 5.20 mm).
+    - Zero vertical ramp-foot spill-seal daylight slits at both t0-West (-99.94, 15.456) and t4-East (-9.40, 1.69).
+    """
+    sgn = 1.0 if side == "left" else -1.0
+    l1 = float(np.hypot(24.65, 4.93))
+    n1 = (-4.93 / l1, -24.65 / l1)
+    l2 = float(np.hypot(45.21, 13.35))
+    n2 = (-13.35 / l2, -45.21 / l2)
+
+    # Dense <= 0.50 mm sampling across all 3 active front engagement segments (flat t4..t3, Seg1 t2, Seg2 t1..t0)
+    stations = []
+    for x in np.linspace(-44.5, -10.5, 69):
+        stations.append((f"flat({x:.1f})", (float(x), 2.50 + 3.50), (0.0, -1.0)))
+    for u in np.linspace(2.0, 23.0, 43):
+        px = -45.25 - float(u) * (24.65 / l1)
+        py = 2.50 + float(u) * (4.93 / l1)
+        stations.append((f"seg1({u:.1f})", (px - 3.50 * n1[0], py - 3.50 * n1[1]), n1))
+    for u in np.linspace(2.0, 29.0, 55):
+        px = -69.90 - float(u) * (45.21 / l2)
+        py = 7.43 + float(u) * (13.35 / l2)
+        stations.append((f"seg2({u:.1f})", (px - 3.50 * n2[0], py - 3.50 * n2[1]), n2))
+
+    # Batch-cast horizontal rays at all 167 stations x Z levels in one vectorized call per mesh!
+    def batch_spans(mesh, z_levels):
+        origins = []
+        dirs = []
+        for _, (ox_l, oy), (nx_l, ny) in stations:
+            ox, nx = ox_l * sgn, nx_l * sgn
+            for z in z_levels:
+                origins.append([ox, oy, z])
+                dirs.append([nx, ny, 0.0])
+        origins = np.asarray(origins, dtype=float)
+        dirs = np.asarray(dirs, dtype=float)
+        locs, idx_ray, _ = mesh.ray.intersects_location(origins, dirs)
+        by_ray = {}
+        for loc, r in zip(locs, idx_ray):
+            d = float(np.dot(loc[:2] - origins[r, :2], dirs[r, :2]))
+            if d > 0.0:
+                by_ray.setdefault(int(r), []).append(d)
+        nz = len(z_levels)
+        out = []
+        for si in range(len(stations)):
+            row = []
+            for zi in range(nz):
+                ds = sorted(by_ray.get(si * nz + zi, []))
+                row.append([(ds[i], ds[i + 1]) for i in range(0, len(ds) - 1, 2)])
+            out.append(row)
+        return out
+
+    sh_rows = batch_spans(shell_mesh, (4.65, 3.45))
+    kc_rows = batch_spans(keycover_mesh, (4.65, 3.45, 4.46, 3.82))
+
+    min_grv = 999.0
+    min_outer = 999.0
+    min_neck = 999.0
+    min_core = 999.0
+    min_undercut = 999.0
+    max_slope_deg = 0.0
+
+    for si, (lbl, _, _) in enumerate(stations):
+        sh_lip, sh_grv = sh_rows[si]
+        if not sh_lip or not sh_grv:
+            fail(f"{side} front thumb {lbl}: missing shell front wall at z=4.65 or z=3.45")
+        s_lip_in, s_lip_out = sh_lip[-1]
+        s_grv_in, s_grv_out = sh_grv[-1]
+        grv_depth = s_grv_in - s_lip_in
+        outer_wall = s_grv_out - s_grv_in
+        if grv_depth < 0.50 - 1e-3:
+            fail(f"{side} front thumb {lbl}: shell front locking groove depth {grv_depth:.3f} mm (< 0.50 mm)")
+        if outer_wall < 1.00 - 1e-3:
+            fail(f"{side} front thumb {lbl}: shell outer PETG wall behind groove {outer_wall:.3f} mm (< 1.00 mm)")
+
+        kc_465, kc_345, kc_446, kc_382 = kc_rows[si]
+        kc_neck = [sp for sp in kc_465 if sp[1] < s_lip_out]
+        kc_bead = [sp for sp in kc_345 if sp[1] < s_grv_out]
+        if not kc_neck or not kc_bead:
+            fail(f"{side} front thumb {lbl}: missing captive TPU front retention bead at z=4.65 or z=3.45")
+        k_neck_t = kc_neck[-1][1] - kc_neck[-1][0]
+        k_bead_in, k_bead_out = kc_bead[-1]
+        k_core_t = k_bead_out - k_bead_in
+        undercut = k_bead_out - s_lip_in
+        if k_neck_t < 0.75 - 1e-3:
+            fail(f"{side} front thumb {lbl}: TPU front retention neck thickness {k_neck_t:.3f} mm (< 0.75 mm)")
+        if k_core_t < 1.35 - 1e-3:
+            fail(f"{side} front thumb {lbl}: TPU front retention bead core thickness {k_core_t:.3f} mm (< 1.35 mm)")
+        if undercut < 0.45 - 1e-3:
+            fail(f"{side} front thumb {lbl}: TPU front bead positive undercut {undercut:.3f} mm (< 0.45 mm)")
+        if s_grv_in - k_bead_out < 0.03:
+            fail(f"{side} front thumb {lbl}: TPU front bead interferes with shell groove backwall (gap={s_grv_in - k_bead_out:.3f} mm)")
+
+        kc_r446 = [sp for sp in kc_446 if sp[1] < s_grv_out]
+        kc_r382 = [sp for sp in kc_382 if sp[1] < s_grv_out]
+        if not kc_r446 or not kc_r382:
+            fail(f"{side} front thumb {lbl}: missing TPU flare ramp at z=4.46 or z=3.82")
+        slope_deg = float(np.degrees(np.arctan2(kc_r382[-1][1] - kc_r446[-1][1], 4.46 - 3.82)))
+        if slope_deg > 40.0 + 0.05:
+            fail(f"{side} front thumb {lbl}: TPU inverted flare slope {slope_deg:.2f} deg (> 40.0 deg)")
+
+        min_grv = min(min_grv, grv_depth)
+        min_outer = min(min_outer, outer_wall)
+        min_neck = min(min_neck, k_neck_t)
+        min_core = min(min_core, k_core_t)
+        min_undercut = min(min_undercut, undercut)
+        max_slope_deg = max(max_slope_deg, slope_deg)
+
+    # Verify Option C overlapping rigid PETG cover corner clamping baffles at both t0-West and t4-East dip ramps.
+    brow_z = {}
+    for blbl, bx_l, by in (("t0-West", -102.1, 20.2), ("t4-East", -6.8, 5.0)):
+        orig = np.array([[bx_l * sgn, by, 7.5]], dtype=float)
+        dvec = np.array([[0.0, 0.0, -1.0]], dtype=float)
+        locs, _, _ = cover_mesh.ray.intersects_location(orig, dvec)
+        if len(locs) < 2:
+            fail(f"{side} Option C {blbl} cover corner baffle missing at ({bx_l * sgn:.1f}, {by:.1f})")
+        z_bot = float(min(loc[2] for loc in locs))
+        if z_bot > 5.20 + 1e-3:
+            fail(f"{side} Option C {blbl} cover corner baffle too shallow: z_bot={z_bot:.3f} mm (> 5.20 mm)")
+        brow_z[blbl] = z_bot
+
+    # Verify zero vertical ramp-foot spill-seal daylight slits at BOTH t0-West and t4-East transitions!
+    for rlbl, rx_l, ry in (("t0-West", -99.94, 15.456), ("t4-East", -9.40, 1.69)):
+        rx = rx_l * sgn
+        xs = np.linspace(rx - 2.0, rx + 2.0, 81)
+        ys = np.linspace(ry - 2.0, ry + 2.0, 81)
+        gx, gy = np.meshgrid(xs, ys)
+        pts = np.column_stack([gx.ravel(), gy.ravel(), np.full(gx.size, 8.0)])
+        dirs = np.tile(np.array([0.0, 0.0, -1.0]), (len(pts), 1))
+
+        def _top_z(mesh):
+            locs, ridx, _ = mesh.ray.intersects_location(pts, dirs)
+            tz = np.full(len(pts), -1.0)
+            for loc, r in zip(locs, ridx):
+                if loc[2] > tz[r]:
+                    tz[r] = float(loc[2])
+            return tz
+
+        z_sh = _top_z(shell_mesh)
+        z_cov = _top_z(cover_mesh)
+        z_kc = _top_z(keycover_mesh)
+        slits = (z_cov < 0.0) & (z_kc < 0.0) & (z_sh >= 0.0) & (z_sh < 4.60)
+        if np.any(slits):
+            n_slit = int(slits.sum())
+            sp = pts[slits]
+            fail(
+                f"{side} ramp-foot spill-seal daylight slit at {rlbl} ({rx:.2f}, {ry:.2f}): "
+                f"{n_slit} uncovered interior tray ray(s) across x=[{sp[:,0].min():.2f},{sp[:,0].max():.2f}], "
+                f"y=[{sp[:,1].min():.2f},{sp[:,1].max():.2f}]"
+            )
+
+    ok(
+        f"{side.capitalize()} Option C front thumb retention ({len(stations)} dense pts, t0..t4): groove>={min_grv:.3f} mm "
+        f"(outer wall>={min_outer:.3f} mm), TPU neck>={min_neck:.3f} mm, bead core>={min_core:.3f} mm, "
+        f"undercut>={min_undercut:.3f} mm, flare<={max_slope_deg:.2f} deg, cover corner brows "
+        f"t0-West z={brow_z['t0-West']:.2f} / t4-East z={brow_z['t4-East']:.2f} mm, 0 ramp-foot daylight slits"
+    )
+
+
 def verify_assembly(left_pcb, right_pcb):
     verify_stl_files()
     print(f"\n=== (e) Assembly fits on real meshes (tolerance pass {TOL:.2f} mm) ===")
@@ -565,6 +726,7 @@ def verify_assembly(left_pcb, right_pcb):
         cover_mesh = seated_mesh(f"fold60_{side}_cover.stl", COVER_T - 0.25, SLAB_H - COVER_T)
         keycover_mesh = seated_mesh(f"fold60_tpu_keycover_{side}.stl", TPU_DOME_H, TPU_BASE_Z)
         verify_keycover_bellows(side, board, keycover_mesh)
+        verify_front_thumb_retention(side, shell_mesh, cover_mesh, keycover_mesh)
         verify_rear_magnet_spill_seal(side, shell_mesh, cover_mesh, keycover_mesh)
         verify_alpha_thumb_divider(side, shell_mesh, cover_mesh, keycover_mesh)
         shell = solid(shell_mesh)

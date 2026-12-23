@@ -105,7 +105,7 @@ html, body {
   overflow-x: auto;
   scrollbar-width: none;
   flex: 1;
-  max-width: 720px;
+  max-width: 880px;
 }
 .tabs::-webkit-scrollbar {
   display: none;
@@ -647,9 +647,10 @@ html, body {
     </div>
 
     <nav class="tabs" role="tablist" aria-label="Locking Mechanism Candidates">
-      <button class="tab-btn active" role="tab" aria-selected="true" data-tab="u_rocker">1. Captive U-Rocker (V1)</button>
-      <button class="tab-btn" role="tab" aria-selected="false" data-tab="v10_seesaw">2. Underside Seesaw (V10)</button>
-      <button class="tab-btn" role="tab" aria-selected="false" data-tab="v6_cover">3. 360° TPU Cover Lock (V6)</button>
+      <button class="tab-btn active" role="tab" aria-selected="true" data-tab="v11_u_rocker">1. U-Rocker + Pull Tab (V11)</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="u_rocker">2. Captive U-Rocker (V1)</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="v10_seesaw">3. Underside Seesaw (V10)</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="v6_cover">4. 360° TPU Cover Lock (V6)</button>
     </nav>
 
     <div class="top-actions">
@@ -822,6 +823,97 @@ function evalTimeline(stages, u) {
 
 // Exact CAD-sourced mechanism definitions
 const MECHANISMS = {
+  v11_u_rocker: {
+    id: "v11_u_rocker",
+    name: "U-Rocker + Pull Tab (V11)",
+    kind: "hinge",
+    yCenter: 93.75, // Midpoint of rear spine housing Y=[74.5..113.0]
+    hingeZ: 7.0,
+    pinY0: 73.5,
+    pinY1: 113.5,
+    pinD: 1.75,
+    pivot: { x: -0.76, y: 93.75, z: 2.44 },
+    unlockMaxDeg: 38.0,
+    unlockAxis: "y",
+    unlockSign: +1, // +38 deg around +Y = CW in XZ (pull rear tab down to clear Right keeper)
+    metric1Label: "U-Rocker",
+    lockSliderLabel: "Rear Pull Tab (0→38° CW)",
+    unlockDirSuffix: "° CW",
+    phaseLocked: "LOCKED — flush rear tab & detent clicked",
+    phaseUnlocked: "UNLOCKED — rear tab pulled down 38° CW",
+    phaseFolded: "FOLDED 180° — captive U-rocker clear",
+    phaseInterlockWarn: "INTERLOCK WARNING — pull rear tab down before folding",
+    phaseUnlockingVerb: "PULLING TAB — U-rocker tilting",
+    sliceRanges: {
+      x: [-10.0, 10.0, 0.0],
+      y: [74.5, 113.0, 90.0],
+      z: [-1.5, 9.6, 3.0],
+    },
+    sliceVizExtents: { x: [44, 16], y: [26, 16], z: [26, 44] },
+    gridY: -1.45,
+    description:
+      "Production rear-spine Captive U-Rocker + integral flush ribbed pull-down detent tab (y=80.2..113.0, 0.00 mm rear protrusion, 0.00 mm locked desk hang). Pull rear tab down 38° CW around Left hanger C(−0.76, 2.44) to clear Right's 2.5° self-tightening wedge keeper before folding 0°→180°.",
+    notes:
+      "<strong>V11 Captive U-Rocker + Flush Rear Pull-Down Detent Tab:</strong><br>" +
+      "• Envelope: 32.80×5.53×4.61 mm (aspect 5.93:1), 0.00 mm rear protrusion &amp; locked hang<br>" +
+      "• Left PiP zero-gap pivot C=(−0.76, 2.44); Right pure-PETG 2.5° self-tightening wedge<br>" +
+      "• Integral bed-grounded rear detent cheek (4–5.5 N click) + 4 ribbed 43° pull grooves<br>" +
+      "• ≥1.20 mm solid PETG PCB walls (ZERO PCB edits) &amp; 0.000 mm² &gt;45° overhangs.",
+    legend: [
+      { label: "Left PETG + Hanger + Detent", color: "#3b4c63" },
+      { label: "Right PETG + 2.5° Wedge", color: "#28394f" },
+      { label: "PLA U-Rocker + Pull Tab", color: "#7c3aed" },
+      { label: "Ø1.75 Hinge Pin", color: "#cbd5e1" },
+    ],
+    parts: [
+      { key: "left", label: "Left PETG", url: "./wip-stls/v11_left.stl", role: "leftShell" },
+      { key: "right", label: "Right PETG", url: "./wip-stls/v11_right.stl", role: "rightShell" },
+      { key: "rocker", label: "V11 Rocker", url: "./wip-stls/v11_rocker.stl", role: "latch" },
+    ],
+    presets: [
+      {
+        id: "iso",
+        label: "3/4 Rear Tab View",
+        cam: { pos: [28, -14, -44], target: [0, 3.2, -5.5] },
+        slice: { axis: "off" },
+      },
+      {
+        id: "section_ucup",
+        label: "U-Cup Section",
+        cam: { pos: [0, 3.8, 28], target: [0, 3.4, 3.75] },
+        slice: { axis: "y", pos: 90.0, flip: false },
+      },
+      {
+        id: "section_detent",
+        label: "Detent Tab Section",
+        cam: { pos: [-1.5, 3.5, -40], target: [-0.4, 2.8, -17.45] },
+        slice: { axis: "y", pos: 111.2, flip: true },
+      },
+      {
+        id: "underside",
+        label: "Underside",
+        cam: { pos: [18, -56, -26], target: [0, 1.5, -2.0] },
+        slice: { axis: "off" },
+      },
+      {
+        id: "folded",
+        label: "Folded 180°",
+        cam: { pos: [-36, 22, -48], target: [0, 11.5, -2.0] },
+        slice: { axis: "off" },
+        pose: { unlockPct: 100, foldDeg: 180 },
+      },
+    ],
+    timeline: [
+      { dur: 1.2, eval: () => ({ unlockPct: 0, foldDeg: 0, phase: "LOCKED — flush rear tab & detent clicked", tone: "locked" }) },
+      { dur: 1.5, eval: (t) => ({ unlockPct: smoothstep(t) * 100, foldDeg: 0, phase: "PULLING REAR TAB DOWN — tilting U-cup 38° CW", tone: "moving" }) },
+      { dur: 2.6, eval: (t) => ({ unlockPct: 100, foldDeg: smoothstep(t) * 180, phase: "FOLDING — 0° → 180° around hinge pin", tone: "moving" }) },
+      { dur: 1.4, eval: () => ({ unlockPct: 100, foldDeg: 180, phase: "FOLDED 180° — captive U-rocker stowed", tone: "locked" }) },
+      { dur: 2.6, eval: (t) => ({ unlockPct: 100, foldDeg: (1 - smoothstep(t)) * 180, phase: "UNFOLDING — 180° → 0° flat", tone: "moving" }) },
+      { dur: 1.5, eval: (t) => ({ unlockPct: (1 - smoothstep(t)) * 100, foldDeg: 0, phase: "PUSHING REAR TAB FLUSH — clicking detent locked", tone: "moving" }) },
+      { dur: 0.8, eval: () => ({ unlockPct: 0, foldDeg: 0, phase: "LOCKED — flush rear tab & detent clicked", tone: "locked" }) },
+    ],
+  },
+
   u_rocker: {
     id: "u_rocker",
     name: "Captive U-Rocker (V1)",
@@ -835,6 +927,14 @@ const MECHANISMS = {
     unlockMaxDeg: 40.0,
     unlockAxis: "y",
     unlockSign: +1, // +40 deg around +Y = CW in XZ (spine_latch_geom.py)
+    metric1Label: "U-Lever",
+    lockSliderLabel: "U-Lever Unlock (0→40°)",
+    unlockDirSuffix: "° CW",
+    phaseLocked: "LOCKED — zero-gap hold",
+    phaseUnlocked: "UNLOCKED — 40° CW clear to fold",
+    phaseFolded: "FOLDED 180° — captive lever stowed",
+    phaseInterlockWarn: "INTERLOCK WARNING — unlock lever before folding",
+    phaseUnlockingVerb: "UNLOCKING — lever tilting",
     sliceRanges: {
       x: [-16, 16, 0.0],
       y: [52.5, 80.0, 66.25],
@@ -911,6 +1011,14 @@ const MECHANISMS = {
     unlockMaxDeg: 9.0,
     unlockAxis: "x",
     unlockSign: -1, // -9.0 deg around +X = CW in YZ (Front lifts +1.98mm, Rear drops -2.14mm)
+    metric1Label: "Seesaw",
+    lockSliderLabel: "Seesaw Unlock (0→−9°)",
+    unlockDirSuffix: "°",
+    phaseLocked: "LOCKED — tandem dual keepers engaged",
+    phaseUnlocked: "UNLOCKED — −9.0° clear to fold",
+    phaseFolded: "FOLDED 180° — 0.00 mm protrusion",
+    phaseInterlockWarn: "INTERLOCK WARNING — unlock seesaw before folding",
+    phaseUnlockingVerb: "UNLOCKING — seesaw tilting",
     sliceRanges: {
       x: [-8.5, 8.5, -0.95],
       y: [58.0, 96.0, 78.2],
@@ -1084,7 +1192,7 @@ function createStudioEnvMap(renderer) {
 class MechanismLabApp {
   constructor() {
     this.host = document.getElementById("canvasHost");
-    this.activeTabId = "u_rocker";
+    this.activeTabId = "v11_u_rocker";
     this.state = {
       playing: false,
       loop: true,
@@ -1593,10 +1701,10 @@ class MechanismLabApp {
     document.getElementById("hudMetric2Sep").style.display = isHinge ? "" : "none";
     document.getElementById("hudMetric2Wrap").style.display = isHinge ? "" : "none";
     document.getElementById("hudMetric1Label").textContent = isHinge
-      ? spec.id === "u_rocker" ? "U-Lever" : "Seesaw"
+      ? (spec.metric1Label || "Lever")
       : "Cover Lift";
     document.getElementById("lockSliderLabel").textContent =
-      spec.id === "u_rocker" ? "U-Lever Unlock (0→40°)" : "Seesaw Unlock (0→−9°)";
+      spec.lockSliderLabel || "Lock / Unlock";
 
     this._syncHighlightSectionBtn();
   }
@@ -1811,9 +1919,9 @@ class MechanismLabApp {
       h.latchPivot.rotation.set(0, 0, 0);
       h.latchPivot.rotation[spec.unlockAxis] = unlockRad;
 
-      const dispDeg = spec.id === "u_rocker"
-        ? `${(unlockFrac * spec.unlockMaxDeg).toFixed(1)}° CW`
-        : `${(-unlockFrac * spec.unlockMaxDeg).toFixed(1)}°`;
+      const dispDeg = spec.unlockSign >= 0
+        ? `${(unlockFrac * spec.unlockMaxDeg).toFixed(1)}${spec.unlockDirSuffix || "°"}`
+        : `${(-unlockFrac * spec.unlockMaxDeg).toFixed(1)}${spec.unlockDirSuffix || "°"}`;
       m1El.textContent = dispDeg;
       m2El.textContent = `${foldDeg.toFixed(1)}°`;
       document.getElementById("lockSlider").value = String(this.state.unlockPct);
@@ -1825,24 +1933,22 @@ class MechanismLabApp {
       let tone = overrideTone;
       if (!phase) {
         if (foldDeg > 1.0 && unlockFrac < 0.92) {
-          phase = spec.id === "u_rocker"
-            ? "INTERLOCK WARNING — unlock lever before folding"
-            : "INTERLOCK WARNING — unlock seesaw before folding";
+          phase = spec.phaseInterlockWarn || "INTERLOCK WARNING — unlock before folding";
           tone = "warn";
         } else if (foldDeg >= 178) {
-          phase = spec.id === "u_rocker" ? "FOLDED 180° — captive lever stowed" : "FOLDED 180° — 0.00 mm protrusion";
+          phase = spec.phaseFolded || "FOLDED 180°";
           tone = "locked";
         } else if (foldDeg > 1.0) {
           phase = `FOLDING — ${foldDeg.toFixed(0)}° around hinge pin`;
           tone = "moving";
         } else if (unlockFrac >= 0.98) {
-          phase = spec.id === "u_rocker" ? "UNLOCKED — 40° CW clear to fold" : "UNLOCKED — −9.0° clear to fold";
+          phase = spec.phaseUnlocked || "UNLOCKED — clear to fold";
           tone = "moving";
         } else if (unlockFrac > 0.02) {
-          phase = spec.id === "u_rocker" ? `UNLOCKING — lever tilting ${(unlockFrac * 40).toFixed(0)}°` : `UNLOCKING — seesaw tilting −${(unlockFrac * 9).toFixed(1)}°`;
+          phase = `${spec.phaseUnlockingVerb || "UNLOCKING"} ${dispDeg}`;
           tone = "moving";
         } else {
-          phase = spec.id === "u_rocker" ? "LOCKED — zero-gap hold" : "LOCKED — tandem dual keepers engaged";
+          phase = spec.phaseLocked || "LOCKED";
           tone = "locked";
         }
       }
@@ -2050,10 +2156,12 @@ class MechanismLabApp {
         e.preventDefault();
         this.setPlaying(!this.state.playing);
       } else if (e.key === "1") {
-        this.selectTab("u_rocker", false);
+        this.selectTab("v11_u_rocker", false);
       } else if (e.key === "2") {
-        this.selectTab("v10_seesaw", false);
+        this.selectTab("u_rocker", false);
       } else if (e.key === "3") {
+        this.selectTab("v10_seesaw", false);
+      } else if (e.key === "4") {
         this.selectTab("v6_cover", false);
       } else if (e.key.toLowerCase() === "x") {
         this.setXRay(!this.state.xray);

@@ -597,16 +597,20 @@ def build_combined_panel():
     for tx in top_tab_xs:
         _add_bridge(rect_poly_set(tx - tab_half, -115.5, tx + tab_half, -109.5))
 
-    #   2. Bottom rail <-> Left & Right flat edge (6 tabs centered under pad-free switch windows)
-    bot_tab_xs = [-50.0, -32.0, -14.0, 14.0, 32.0, 50.0]
+    #   2. Bottom rail <-> Left & Right flat edge (4 tabs centered under t4/t3 pad-free windows on flat y=2.50 edge)
+    bot_tab_xs = [-32.0, -14.0, 14.0, 32.0]
     for bx in bot_tab_xs:
         _add_bridge(rect_poly_set(bx - tab_half, -3.5, bx + tab_half, 1.5))
 
-    #   3. Bottom rail <-> Outer slanted bottom edge (2 tall support legs @ x_panel = +/-91.5!)
-    #      Slanted edge (-55.5, 2.5)->(-104.5, 13.35) @ x_board = +/-94.5 sits at y_erg = 11.136 -> y_kicad = -11.136
+    #   2b. Bottom rail <-> Seg-1 slanted bottom edge (2 tabs @ x_panel = +/-51.0, x_board = +/-54.0, y_erg = 4.25 -> y_kicad = -4.25!)
     for sgn in (-1.0, 1.0):
-        px = sgn * 91.5
-        _add_bridge(rect_poly_set(px - tab_half, -12.5, px + tab_half, 1.5))
+        px = sgn * 51.0
+        _add_bridge(rect_poly_set(px - tab_half, -6.0, px + tab_half, 1.5))
+
+    #   3. Bottom rail <-> Outer Seg-2 slanted bottom edge (2 tall support legs @ x_panel = +/-89.5, x_board = +/-92.5, y_erg = 14.10!)
+    for sgn in (-1.0, 1.0):
+        px = sgn * 89.5
+        _add_bridge(rect_poly_set(px - tab_half, -16.0, px + tab_half, 1.5))
 
     #   4. Left & Right outer side rails <-> Outer slanted edge @ y_erg = 86.4 (y_kicad = -86.4)!
     #      Edge (-147.75, 43.65)->(-136.0, 108.2) @ y_erg = 86.4 sits at x_board = +/-139.97 -> x_panel = +/-136.97
@@ -615,12 +619,12 @@ def build_combined_panel():
     _add_bridge(rect_poly_set(LEFT_RAIL_X1 - 1.0, side_y0, -135.5, side_y1))
     _add_bridge(rect_poly_set(135.5, side_y0, RIGHT_RAIL_X0 + 1.0, side_y1))
 
-    #   4b. Outer wing-tip chamfer bridge (5.00 mm perpendicular width along (-104.5,13.35)->(-147.75,43.65) @ s=44.0)
-    e2_dx, e2_dy = 147.75 - 104.5, 43.65 - 13.35
+    #   4b. Outer wing-tip chamfer bridge (5.00 mm perpendicular width along (-115.11,20.78)->(-147.75,43.65) @ s=31.05 -> identical (+/-140.54, 38.60)!)
+    e2_dx, e2_dy = 147.75 - 115.11, 43.65 - 20.78
     e2_len = math.hypot(e2_dx, e2_dy)
     for sgn, dx in [(-1.0, DX_LEFT), (1.0, DX_RIGHT)]:
-        xw0 = sgn * (104.5 + 44.0 * e2_dx / e2_len)
-        yw0 = 13.35 + 44.0 * e2_dy / e2_len
+        xw0 = sgn * (115.11 + 31.05 * e2_dx / e2_len)
+        yw0 = 20.78 + 31.05 * e2_dy / e2_len
         x_p0 = xw0 + dx
         y_k0 = -yw0
         tx_k, ty_k = sgn * e2_dx / e2_len, -e2_dy / e2_len
@@ -660,12 +664,24 @@ def build_combined_panel():
     for idx, bx in enumerate(bot_tab_xs, start=1):
         add_mousebite_row(panel, f"MB_B{idx}", bx, -2.65, horizontal=True)
 
-    # Outer bottom slanted-edge mousebite rows (recessed 0.15 mm inward along edge normal)
-    e1_dx, e1_dy = 104.5 - 55.5, 13.35 - 2.5
+    # Seg-1 bottom slanted-edge mousebite rows (@ x_board = +/-54.0, x_panel = +/-51.0, recessed 0.15 mm inward!)
+    s1_dx, s1_dy = 69.90 - 45.25, 7.43 - 2.50
+    s1_len = math.hypot(s1_dx, s1_dy)
+    yb1 = 2.50 + (54.0 - 45.25) * s1_dy / s1_dx
+    for idx, (sgn, dx) in enumerate([(-1.0, DX_LEFT), (1.0, DX_RIGHT)], start=5):
+        xb1 = sgn * 54.0
+        t1x, t1y = sgn * s1_dx / s1_len, s1_dy / s1_len
+        n1x, n1y = -sgn * s1_dy / s1_len, s1_dx / s1_len
+        cx_p = xb1 + 0.15 * n1x + dx
+        cy_k = -(yb1 + 0.15 * n1y)
+        add_mousebite_row(panel, f"MB_B{idx}", cx_p, cy_k, dir_vec=(t1x, -t1y))
+
+    # Outer Seg-2 bottom slanted-edge mousebite rows (@ x_board = +/-92.5, x_panel = +/-89.5, recessed 0.15 mm inward!)
+    e1_dx, e1_dy = 115.11 - 69.90, 20.78 - 7.43
     e1_len = math.hypot(e1_dx, e1_dy)
-    yb0 = 2.5 + (94.5 - 55.5) * e1_dy / e1_dx
+    yb0 = 7.43 + (92.5 - 69.90) * e1_dy / e1_dx
     for idx, (sgn, dx) in enumerate([(-1.0, DX_LEFT), (1.0, DX_RIGHT)], start=1):
-        xb0 = sgn * 94.5
+        xb0 = sgn * 92.5
         tx_u, ty_u = sgn * e1_dx / e1_len, e1_dy / e1_len
         nx_u, ny_u = -sgn * e1_dy / e1_len, e1_dx / e1_len
         cx_p = xb0 + 0.15 * nx_u + dx
@@ -686,8 +702,8 @@ def build_combined_panel():
 
     # Outer wing-tip chamfer mousebite rows (recessed 0.15 mm inward along chamfer normal)
     for idx, (sgn, dx) in enumerate([(-1.0, DX_LEFT), (1.0, DX_RIGHT)], start=1):
-        xw0 = sgn * (104.5 + 44.0 * e2_dx / e2_len)
-        yw0 = 13.35 + 44.0 * e2_dy / e2_len
+        xw0 = sgn * (115.11 + 31.05 * e2_dx / e2_len)
+        yw0 = 20.78 + 31.05 * e2_dy / e2_len
         wtx, wty = sgn * e2_dx / e2_len, e2_dy / e2_len
         wnx, wny = -sgn * e2_dy / e2_len, e2_dx / e2_len
         cx_p = xw0 + 0.15 * wnx + dx
@@ -768,6 +784,23 @@ def build_combined_panel():
     raw = open(panel_path, "r", encoding="utf-8").read()
     raw = re.sub(r"\(thickness\s+[\d.]+\)", "(thickness 1.0)", raw, count=1)
     raw = re.sub(r"\(pad_to_mask_clearance\s+[-\d.]+\)", "(pad_to_mask_clearance 0.05)", raw, count=1)
+    if "(stackup" not in raw:
+        stackup_sexp = (
+            '\t\t(stackup\n'
+            '\t\t\t(layer "F.SilkS" (type "Top Silk Screen") (color "White"))\n'
+            '\t\t\t(layer "F.Paste" (type "Top Solder Paste"))\n'
+            '\t\t\t(layer "F.Mask" (type "Top Solder Mask") (color "Black") (thickness 0.01))\n'
+            '\t\t\t(layer "F.Cu" (type "copper") (thickness 0.035))\n'
+            '\t\t\t(layer "dielectric 1" (type "core") (thickness 0.91) (material "FR4") (epsilon_r 4.5) (loss_tangent 0.02))\n'
+            '\t\t\t(layer "B.Cu" (type "copper") (thickness 0.035))\n'
+            '\t\t\t(layer "B.Mask" (type "Bottom Solder Mask") (color "Black") (thickness 0.01))\n'
+            '\t\t\t(layer "B.Paste" (type "Bottom Solder Paste"))\n'
+            '\t\t\t(layer "B.SilkS" (type "Bottom Silk Screen") (color "White"))\n'
+            '\t\t\t(copper_finish "ENIG")\n'
+            '\t\t\t(dielectric_constraints no)\n'
+            '\t\t)\n'
+        )
+        raw = re.sub(r"(\(setup\s*\n)", r"\1" + stackup_sexp, raw, count=1)
     with open(panel_path, "w", encoding="utf-8") as f:
         f.write(raw)
 

@@ -42,11 +42,13 @@ THUMBS_ABS_L = [
     [-14.6, 28.6,   0.0]
 ];
 
-// Concentric PCB polygon (Left half, x <= -4.5; straight diagonal bottom-outer chamfer hugging t0 -> c0_r3_bot; mirrors on Right)
+// Concentric PCB polygon (Left half, x <= -4.5; tightened 2-segment convex front thumb arc
+// (-45.25,2.5)->(-69.90,7.43)->(-115.11,20.78) meeting the intact SW diagonal chamfer; mirrors on Right)
 PCB_PTS_L = [
     [   -4.5,    2.5 ],
-    [  -55.5,    2.5 ],
-    [ -104.5,   13.35],
+    [  -45.25,   2.5 ],
+    [  -69.90,   7.43],
+    [ -115.11,  20.78],
     [ -147.75,  43.65],
     [ -136.0,  108.2 ],
     [ -132.0,  110.5 ],
@@ -188,7 +190,8 @@ module at_keys_left() {
 }
 
 // Round beyond the hinge first, then clip at x=0 to keep the spine flat.
-// Straight diagonal bottom-outer chamfer (-105.5, 11.0) -> (-150.5, 42.5) hugs t0 -> c0_r3_bot with zero concave step!
+// Tightened 2-segment convex front thumb arc (-45.5,0)->(-70.5,5.0)->(-116.2,18.5) hugs t4..t0
+// and meets the intact SW diagonal chamfer (-116.2,18.5)->(-150.5,42.5) with zero concave step!
 module shell_2d_left(inset = 0, corner_r = 2.5) {
     intersection() {
         translate([-HALF_W - 2, -2])
@@ -198,8 +201,9 @@ module shell_2d_left(inset = 0, corner_r = 2.5) {
                 offset(r = -corner_r)
                     polygon([
                         [   2.0,   0.0],
-                        [ -56.0,   0.0],
-                        [-105.5,  11.0],
+                        [ -45.5,   0.0],
+                        [ -70.5,   5.0],
+                        [-116.2,  18.5],
                         [-150.5,  42.5],
                         [-138.5, 109.0],
                         [-133.0, 113.0],
@@ -226,9 +230,12 @@ module shell_slab_left(h = SLAB_H, ch = 0.70) {
 }
 
 // Lower the front rim beneath t0..t4. The 45-degree end ramps preserve the
-// full-height spine and magnet seats. An undercut captures the TPU skirt.
-THUMB_DIP_Z = 5.10;
-FRONT_EDGE_ANG = atan2(16.0, 72.0); // 12.5288 deg angled front-outer edge (-56,0) -> (-128,16)
+// full-height spine and magnet seats. A continuous 92 mm 45-deg undercut locks
+// the thickened solid captive TPU retention bead across all five thumb keys.
+THUMB_DIP_Z    = 5.10;
+FRONT_SEG1_ANG = atan2(5.0, 25.0);    // 11.3099 deg mid front segment (-45.5, 0.0) -> (-70.5, 5.0) hugging t2
+FRONT_SEG2_ANG = atan2(13.5, 45.7);   // 16.4567 deg west front segment (-70.5, 5.0) -> (-116.2, 18.5) hugging t1..t0
+FRONT_WEST_U   = 32.6;                // West end of 45-deg thumb-dip ramp along Seg2 (hugs t0 symmetrically -> 0.0000 mm^2 daylight!)
 
 // Wrap-around cover and TPU keycover dimensions
 AUX_PIP_RECESS   = 0.25;                    // Both decks sit at z=6.75, five 0.20 mm layers thick.
@@ -261,69 +268,132 @@ TPU_SKIRT_Z_TOP  = 5.70;                    // Top hinge of TPU keycover 34.2-de
 module thumb_dip_trench_left(z_bot = THUMB_DIP_Z, z_top = SLAB_H + 1.0, end_inset = 0.0) {
     dz = SLAB_H - z_bot;
     union() {
-        // East flat front segment: 45-deg ramp from x = -8.00 - end_inset (z=SLAB_H) down to z=z_bot
+        // 1. East flat front segment (t4..t3): 45-deg ramp from x = -8.00 - end_inset (z=SLAB_H) down to z=z_bot
         translate([0, 4.5, 0])
         rotate([90, 0, 0])
         linear_extrude(height = 6.5)
             polygon([
-                [-58.5,                   z_bot],
+                [-47.5,                   z_bot],
                 [-8.00 - end_inset - dz,  z_bot],
                 [-8.00 - end_inset,       SLAB_H],
                 [-8.00 - end_inset,       z_top],
-                [-58.5,                   z_top]
+                [-47.5,                   z_top]
             ]);
-        // West angled front-outer segment: 45-deg ramp from u = -43.40 + end_inset (z=SLAB_H) down to z=z_bot
-        translate([-56.0, 0.0, 0])
-        rotate([0, 0, -FRONT_EDGE_ANG])
+        // 2. Mid angled front segment (t2, 11.31 deg: (-45.5,0) -> (-70.5,5.0), len = 25.495 mm)
+        translate([-45.5, 0.0, 0])
+        rotate([0, 0, -FRONT_SEG1_ANG])
         translate([0, 4.5, 0])
         rotate([90, 0, 0])
         linear_extrude(height = 6.5)
             polygon([
-                [  2.5,                    z_bot],
-                [-43.40 + end_inset + dz,  z_bot],
-                [-43.40 + end_inset,       SLAB_H],
-                [-43.40 + end_inset,       z_top],
-                [  2.5,                    z_top]
+                [  2.0, z_bot],
+                [-27.5, z_bot],
+                [-27.5, z_top],
+                [  2.0, z_top]
+            ]);
+        // 3. West angled front segment (t1..t0, 16.46 deg: (-70.5,5.0) -> (-116.2,18.5)): 45-deg ramp at u = -FRONT_WEST_U
+        translate([-70.5, 5.0, 0])
+        rotate([0, 0, -FRONT_SEG2_ANG])
+        translate([0, 4.5, 0])
+        rotate([90, 0, 0])
+        linear_extrude(height = 6.5)
+            polygon([
+                [  2.0,                           z_bot],
+                [-FRONT_WEST_U + end_inset + dz,  z_bot],
+                [-FRONT_WEST_U + end_inset,       SLAB_H],
+                [-FRONT_WEST_U + end_inset,       z_top],
+                [  2.0,                           z_top]
             ]);
     }
 }
 
-// 2D plan exclusion of the open front thumb dip for the wrap-around top cover (ends cleanly at x = -8.25 east & u = -43.15 west
-// where z_world = COVER_TOP_Z = 6.75 mm meets the lower shell's 45-deg thumb-dip ramps -> 0-deg vertical cover face, 0 overhangs!)
-// Depth = 10.0 mm (v = -2..8.0 mm) clears the entire front border right into the t0..t4 keywell cutout (zero stray triangles!).
+// 2D plan exclusion of the open front thumb dip for the wrap-around top cover across ALL THREE tightened front segments (t4..t0).
 module thumb_dip_plan_2d_left(margin = 0.0, depth = 10.0) {
     dz_top = SLAB_H - COVER_TOP_Z; // 0.25 mm
     union() {
-        translate([-58.5, -2.0])
-            square([58.5 - (8.00 + dz_top + margin), depth]);
-        translate([-56.0, 0.0])
-        rotate([0, 0, -FRONT_EDGE_ANG])
-            translate([-43.40 + dz_top + margin, -2.0])
-                square([43.40 - dz_top - margin + 2.5, depth]);
+        translate([-47.5, -2.0])
+            square([47.5 - (8.00 + dz_top + margin), depth]);
+        translate([-45.5, 0.0])
+        rotate([0, 0, -FRONT_SEG1_ANG])
+            translate([-27.5, -2.0])
+                square([29.5, depth]);
+        translate([-70.5, 5.0])
+        rotate([0, 0, -FRONT_SEG2_ANG])
+            translate([-FRONT_WEST_U + dz_top + margin, -2.0])
+                square([FRONT_WEST_U - dz_top - margin + 2.0, depth]);
     }
 }
 
-// 45-deg self-supporting inner undercut retention groove along the front thumb-dip shell wall (z = 2.20..4.55 mm):
-//   - Cuts 0.50 mm outward into the 1.65 mm front shell wall (y/v = 1.65 -> 1.15 -> leaves 1.15 mm >= 0.80 mm solid outer wall behind!)
-//   - Built from exact 2D YZ cross-section extrusion along the active flat t3..t4 front edge (0 CGAL non-closed errors, 100% 2-manifold!)
-//   - 45-deg upper retention lip (z = 4.05..4.55 mm, 0.55 mm solid rim above up to z = 5.10) locks the TPU keycover's front skirt
-//     mechanically against +Z peel-up with ZERO overhangs and 100% preserved straight +Z PCB drop-in!
+// 2D plan span of the continuous 95 mm 3-segment front shell retention groove across ALL FIVE thumb keys (t0..t4).
+// Extends past both 45-deg thumb-dip ramp feet (x=-7.40 East, u=FRONT_WEST_U+0.60 West) so the captive TPU front
+// retention bead tucks >= 1.0 mm under the rigid PETG cover & Option C corner brows -> 0.0000 mm^2 ramp-foot daylight!
+module front_groove_span_2d_left(trim_end = 0.0, depth = 7.0) {
+    union() {
+        translate([-48.0, -2.0])
+            square([48.0 - (7.40 + trim_end), depth]);
+        translate([-45.5, 0.0])
+        rotate([0, 0, -FRONT_SEG1_ANG])
+            translate([-28.0, -2.0])
+                square([30.0, depth]);
+        translate([-70.5, 5.0])
+        rotate([0, 0, -FRONT_SEG2_ANG])
+            translate([-(FRONT_WEST_U + 0.60) + trim_end, -2.0])
+                square([(FRONT_WEST_U + 0.60) - trim_end + 2.5, depth]);
+    }
+}
+
+// Continuous 45-deg self-supporting inner undercut retention groove along ALL THREE tightened front thumb-dip segments (t0..t4, z = 2.30..4.50 mm):
+//   - Widens front thumb-dip inner lip locally to pcb_2d_left(0.94) (1.56 mm >= 1.50 mm solid PETG wall above groove) so the TPU neck stays >= 0.78 mm even at tilted S28!
+//   - Cuts 0.555 mm outward from pcb_2d_left(0.94) to pcb_2d_left(1.495) -> leaves 1.005 mm >= 1.00 mm solid outer PETG wall behind groove everywhere!
+//   - Follows the smooth r=2.65..3.25 mm rounded front bends seamlessly across 95 mm with 45-deg end tapers (0 supports, +Z PCB drop-in preserved!).
 module front_thumb_dip_tpu_groove_left() {
-    // Active flat front groove segment (t3..t4: x = -55.0 .. -10.5, strictly inside flat front thumb-dip span!).
-    // Inner shell wall is at y = 1.65; groove cuts 0.50 mm outward to y = 1.15 mm (1.15 mm >= 0.80 mm solid outer front wall behind!).
-    // Angled front-outer rim (t0..t2) sits 2.9..4.3 mm ahead of thumb domes (unreachable at <=45 deg without overhangs), so no dead unused angled groove is cut!
-    y_in = 1.75; // extends +0.10 mm into open keywell for crisp boolean union with zero coplanar facets
-    y_bk = 1.15; // 1.15 mm >= 0.80 mm solid outer front wall behind groove!
-    dy_g = y_in - y_bk; // 0.60 mm -> 45-deg slopes!
-    translate([-55.0, 0, 0])
-    rotate([90, 0, 90])
-    linear_extrude(height = 44.5)
-        polygon([
-            [y_in, 2.20],
-            [y_bk, 2.20 + dy_g],
-            [y_bk, 4.55 - dy_g],
-            [y_in, 4.55]
-        ]);
+    // 0. Local 0.09 mm front inner lip relief (0.85 -> 0.94) across the thumb-dip span so TPU neck clears S28 with >= 0.78 mm wall
+    //    and clears the 45-deg shell ramp walls with 0.000000 mm^3 overlap while leaving cover seat ledges untouched!
+    translate([0, 0, FLOOR_T + PCB_T])
+        linear_extrude(height = THUMB_DIP_Z + 0.05 - (FLOOR_T + PCB_T))
+            intersection() {
+                pcb_2d_left(expand = 0.94);
+                front_groove_span_2d_left(trim_end = -1.10, depth = 7.0);
+            }
+    translate([0, 0, THUMB_DIP_Z - 0.05])
+        linear_extrude(height = SLAB_H + 0.20 - (THUMB_DIP_Z - 0.05))
+            intersection() {
+                pcb_2d_left(expand = 0.941);
+                thumb_dip_plan_2d_left(margin = 0.20, depth = 7.0);
+            }
+    // 1. Lower 45-deg ramp (z = 2.30 -> 2.86, exp = 0.94 -> 1.495; faces upward = 0-deg overhang!)
+    for (k = [0 : 11]) {
+        z0 = 2.30 + k * (0.56 / 12.0);
+        z1 = 2.30 + (k + 1) * (0.56 / 12.0) + 0.005;
+        exp_k = 0.94 + 0.555 * ((k + 1) / 12.0);
+        tr_k  = 0.56 * (1.0 - (k + 1) / 12.0);
+        translate([0, 0, z0])
+            linear_extrude(height = z1 - z0)
+                intersection() {
+                    pcb_2d_left(expand = exp_k);
+                    front_groove_span_2d_left(trim_end = tr_k, depth = 7.0);
+                }
+    }
+    // 2. Full-depth vertical groove back wall (z = 2.86 -> 3.94, exp = 1.495 -> 1.005 mm solid outer PETG wall behind!)
+    translate([0, 0, 2.855])
+        linear_extrude(height = 1.09)
+            intersection() {
+                pcb_2d_left(expand = 1.495);
+                front_groove_span_2d_left(trim_end = 0.0, depth = 7.0);
+            }
+    // 3. Upper 45-deg self-supporting locking shelf (z = 3.94 -> 4.50, exp = 1.495 -> 0.94; exact 44.7 deg overhang, 0 supports!)
+    for (k = [0 : 11]) {
+        z0 = 3.94 + k * (0.56 / 12.0);
+        z1 = 3.94 + (k + 1) * (0.56 / 12.0) + 0.005;
+        exp_k = 1.495 - 0.555 * (k / 12.0);
+        tr_k  = 0.56 * (k / 12.0);
+        translate([0, 0, z0])
+            linear_extrude(height = z1 - z0)
+                intersection() {
+                    pcb_2d_left(expand = exp_k);
+                    front_groove_span_2d_left(trim_end = tr_k, depth = 7.0);
+                }
+    }
 }
 
 module front_thumb_dip_left() {
@@ -355,10 +425,10 @@ module front_thumb_dip_left() {
             hull() {
                 translate([0, 0, THUMB_DIP_Z - 0.25])
                     linear_extrude(height = 0.02)
-                        pcb_2d_left(expand = 0.85);
+                        pcb_2d_left(expand = 0.94);
                 translate([0, 0, THUMB_DIP_Z + 0.10])
                     linear_extrude(height = 0.02)
-                        pcb_2d_left(expand = 1.20);
+                        pcb_2d_left(expand = 1.29);
             }
         }
 
@@ -715,10 +785,10 @@ module cover_snap_ribs_left(is_pocket = false) {
                     [110.48, -3.25]
                 ]);
         }
-        // 8: West-Upper outer perimeter snap tab (derived parametrically from PCB_PTS_L[3]->[4], s=46..52 mm)
-        edge_snap_tab_left(PCB_PTS_L[3], PCB_PTS_L[4], s0 = 46.0, w = 6.0, wall_off = 0.85, is_pocket = false);
-        // 9: Front-SW straight-chamfer outer perimeter snap tab centered cleanly between MAG2 and MAG0 (PCB_PTS_L[2]->[3], s=19.5..25.5 mm)
-        edge_snap_tab_left(PCB_PTS_L[2], PCB_PTS_L[3], s0 = 19.5, w = 6.0, wall_off = 0.85, is_pocket = false);
+        // 8: West-Upper outer perimeter snap tab (derived parametrically from PCB_PTS_L[4]->[5], s=46..52 mm)
+        edge_snap_tab_left(PCB_PTS_L[4], PCB_PTS_L[5], s0 = 46.0, w = 6.0, wall_off = 0.85, is_pocket = false);
+        // 9: Front-SW straight-chamfer outer perimeter snap tab centered cleanly between MAG2 and MAG0 (PCB_PTS_L[3]->[4], s=6.55..12.55 mm)
+        edge_snap_tab_left(PCB_PTS_L[3], PCB_PTS_L[4], s0 = 6.55, w = 6.0, wall_off = 0.85, is_pocket = false);
     } else {
         // Matching 45-deg self-supporting shell detent pockets (+0.07 mm radial, +0.10 mm axial seated clearance, z_world = 2.40..3.57 mm!)
         z0 = SLAB_H - COVER_T; // 5.75 mm
@@ -744,8 +814,8 @@ module cover_snap_ribs_left(is_pocket = false) {
                     [111.10, z0 - 2.18]
                 ]);
         }
-        edge_snap_tab_left(PCB_PTS_L[3], PCB_PTS_L[4], s0 = 46.0, w = 6.0, wall_off = 0.85, is_pocket = true);
-        edge_snap_tab_left(PCB_PTS_L[2], PCB_PTS_L[3], s0 = 19.5, w = 6.0, wall_off = 0.85, is_pocket = true);
+        edge_snap_tab_left(PCB_PTS_L[4], PCB_PTS_L[5], s0 = 46.0, w = 6.0, wall_off = 0.85, is_pocket = true);
+        edge_snap_tab_left(PCB_PTS_L[3], PCB_PTS_L[4], s0 = 6.55, w = 6.0, wall_off = 0.85, is_pocket = true);
     }
 }
 
@@ -1192,7 +1262,7 @@ module aux_buttons_print_plate() {
 
 // ThinkPad-style underside switch-tray drain slots (3x 4.0 x 1.5 mm rounded slots through floor, outside electronics bay)
 module drain_slots_left() {
-    for (dp = [[-130.5, 44.0], [-64.0, 8.0], [-128.5, 100.0]])
+    for (dp = [[-130.5, 44.0], [-64.0, 10.5], [-128.5, 100.0]])
         translate([dp[0] - 2.0, dp[1] - 0.75, -0.2])
             rbox(4.0, 1.5, FLOOR_T + 0.4, r = 0.70);
 }
@@ -1491,8 +1561,8 @@ module left_shell(show_internals = true) {
     heat_stake_pins_left();
 
     if (show_internals) {
-        // Left 1.0 mm FR-4 PCB (exact match to Ergogen outline incl. magnet notches, PWR/USB tabs & 32.6 mm LiPo cutout)
-        color([0.08, 0.35, 0.22])
+        // Left 1.0 mm FR-4 PCB (matte-black soldermask; exact match to Ergogen outline incl. magnet notches, PWR/USB tabs & 32.6 mm LiPo cutout)
+        color([0.10, 0.11, 0.13])
         translate([0, 0, FLOOR_T])
         linear_extrude(height = PCB_T)
             difference() {
@@ -1625,8 +1695,8 @@ module right_shell(show_internals = true) {
         heat_stake_pins_left();
 
     if (show_internals) {
-        // Right 1.0 mm FR-4 PCB (exact match to Ergogen outline incl. magnet notches & internal cutout)
-        color([0.08, 0.35, 0.22])
+        // Right 1.0 mm FR-4 PCB (matte-black soldermask; exact match to Ergogen outline incl. magnet notches & internal cutout)
+        color([0.10, 0.11, 0.13])
         translate([0, 0, FLOOR_T])
         linear_extrude(height = PCB_T)
             difference() {
@@ -1674,7 +1744,7 @@ module wrap_cover_tpu_clamp_wedge_left() {
                         translate([-HALF_W - 2, -2]) square([HALF_W + 2 - 4.35, HALF_D + 4]);
                     }
                     cover_2d_left(expand = -0.75);
-                    thumb_dip_plan_2d_left(margin = -1.65, depth = 10.0);
+                    thumb_dip_plan_2d_left(margin = -1.65, depth = 10.20);
                     for (mp = MAG_POS_L)
                         translate([mp[0], mp[1]]) circle(r = 3.40, $fn = 36);
                 }
@@ -1790,6 +1860,36 @@ module wrap_cover_body_left(fill_usbc_bridge = false) {
         }
         // 45-deg under-cover TPU keycover clamping wedge around BOTH wells (incl. both sides of the alpha-thumb divider bar!)
         wrap_cover_tpu_clamp_wedge_left();
+        // Option C Hybrid: Overlapping rigid PETG corner clamping baffles at t0-West & t4-East thumb-dip ramps!
+        // Cut stepped 45-deg reliefs from one solid prism (inset 0.01 mm from wrap_cover_2d_left -> 0 coplanar degenerates!)
+        // Prints 45-deg upward when cover is inverted (0 overhangs!) to trap both tapered ends of the front TPU bead from above.
+        difference() {
+            translate([0, 0, -0.70])
+                linear_extrude(height = 0.73)
+                    difference() {
+                        intersection() {
+                            pcb_2d_left(expand = 0.64);
+                            keycluster_cutout_2d_left(clr_extra = 8.50);
+                            translate([-HALF_W - 2, -2]) square([HALF_W + 2 - 4.35, 36.0]);
+                            thumb_dip_plan_2d_left(margin = -3.4, depth = 9.20);
+                        }
+                        thumb_dip_plan_2d_left(margin = -0.55, depth = 9.60);
+                        keycluster_cutout_2d_left(clr_extra = 0.05);
+                        cover_2d_left(expand = -0.75);
+                        for (mp = MAG_POS_L)
+                            translate([mp[0], mp[1]]) circle(r = 3.40, $fn = 36);
+                    }
+            for (i = [1 : 4]) {
+                dz0 = i * 0.14;
+                dz1 = (i == 4) ? 0.76 : (i + 1) * 0.14;
+                translate([0, 0, -dz1])
+                    linear_extrude(height = (dz1 - dz0) + 0.08)
+                        union() {
+                            keycluster_cutout_2d_left(clr_extra = 0.05 + i * 0.14);
+                            thumb_dip_plan_2d_left(margin = -0.55 - i * 0.14, depth = 9.80);
+                        }
+            }
+        }
 
         if (fill_usbc_bridge) {
             // Local -0.25 mm underside backing pads under debossed "RST" & "I"/"O" labels (z_local = -0.25..0.05 -> full 1.25 mm total,
@@ -2134,10 +2234,9 @@ module tpu_port_plug() {
     }
 }
 
-// Helper: 2D active front groove plan mask (strictly inside active flat t3..t4 shell groove x = [-53.2..-10.88] -> clears r=1.80 PCB corner & east 45-deg ramp!)
-module front_groove_active_plan_2d_left() {
-    translate([-53.20, -2.0])
-        square([53.20 - 10.88, 14.0]);
+// Helper: 2D active front groove plan mask across ALL FIVE thumb keys (t0..t4, ~92 mm continuous locking bead!)
+module front_groove_active_plan_2d_left(trim_end = 0.0) {
+    front_groove_span_2d_left(trim_end = trim_end + 0.65, depth = 14.0);
 }
 
 // Single pre-grooved key bellows tile (cached once by CGAL and instanced 31x with zero 3D cross-booleans!):
@@ -2319,108 +2418,155 @@ module tpu_keycover_left() {
                             }
                 }
 
-                // 3. Monotonic 44.4-deg (0.98x <= 45 deg!) hollow front thumb-dip retention skirt across t0..t4 (z_world = 2.85..6.78)
-                for (i = [0 : 18]) {
-                    zw = 6.78 - i * step_z;
-                    zw_bot = max(4.54, zw - step_z);
-                    dr = max(0.0, 0.98 * (6.82 - zw_bot));
-                    m_val = (zw_bot >= 5.15) ? 0.35 : max(-0.85, 0.35 - 0.60 * (5.15 - zw_bot));
-                    z_lo = zw_bot - z0_w;
-                    z_hi = min(z_top - 0.02, zw - z0_w + layer_overlap);
-                    h_s  = z_hi - z_lo;
-                    if (zw > 4.54 + 1e-4)
-                        translate([0, 0, z_lo])
+                // 3. Hardened Option C solid captive TPU front retention bead across ALL FIVE thumb keys (t0..t4)!
+                //    - Strict <= 39.35-deg max TPU overhang inverted (0.82x slope evaluated at zw -> strictly <= 40.0-deg invariant!)
+                //    - Above z=5.14 (inside cover Z-span): ONE outer clipper at exp=0.888, margin=+0.35, depth=9.50 -> 0 cover overlap & 0 coplanar Z=1.71 pair!
+                //    - Transition z=4.50..5.15: flares under cover corner brows from margin=+0.35 to margin=-1.35 into >= 0.78 mm neck (exp=0.89, >= 0.78 mm even at S28!)
+                //    - Inside groove (z_world = 3.78..4.50): flares at <= 39.35 deg (evaluated at zw!) into 0.555 mm groove to exp=1.46 (0.520 mm positive undercut!)
+                //    - Lock crest (3.15..3.78) + 38-deg inward insertion nose (2.75..3.15): >= 1.353 mm solid TPU bead core even at S28 corner!
+                // 3a1. Upper flare inside cover Z-span (z_world = 5.14..6.78, constant margin=+0.35 & depth=9.50 applied ONCE outside loop!)
+                intersection() {
+                    union() {
+                        for (i = [0 : 20]) {
+                            zw = 6.78 - i * step_b;
+                            zw_bot = max(5.14, zw - step_b);
+                            dr = max(0.0, 0.82 * (6.78 - zw));
+                            z_lo = zw_bot - z0_w;
+                            z_hi = min(z_top - 0.02, zw - z0_w + layer_overlap);
+                            if (zw > 5.14 + 1e-4)
+                                translate([0, 0, z_lo])
+                                    linear_extrude(height = z_hi - z_lo)
+                                        tpu_keycover_top_2d_left(dr);
+                        }
+                    }
+                    translate([0, 0, 5.14 - z0_w - 0.05])
+                        linear_extrude(height = (6.78 - 5.14) + 0.15)
                             intersection() {
-                                linear_extrude(height = h_s)
-                                    tpu_keycover_top_2d_left(dr);
-                                translate([0, 0, -0.02])
-                                    linear_extrude(height = h_s + 0.04)
-                                        pcb_2d_left(expand = 0.75);
-                                translate([0, 0, -0.02])
-                                    linear_extrude(height = h_s + 0.04)
-                                        thumb_dip_plan_2d_left(margin = m_val, depth = 14.0);
+                                pcb_2d_left(expand = 0.888);
+                                thumb_dip_plan_2d_left(margin = 0.35, depth = 9.50);
                             }
                 }
-                for (i = [0 : 21]) {
-                    zw = 4.55 - i * step_b;
-                    zw_bot = max(2.85, zw - step_b);
-                    dr = 0.98 * (6.82 - zw_bot);
-                    m_val = (zw_bot <= 3.15) ? -0.85 : max(-0.85, 0.35 - 0.60 * (5.15 - zw_bot));
-                    exp_g = (zw <= 3.80 + 1e-4) ? 1.26 : min(1.26, 0.75 + 0.70 * (4.55 - zw));
-                    x_in  = 1.26 - exp_g; // 45-deg X-taper eliminates 0.51 mm side overhangs at groove ends!
-                    z_lo = zw_bot - z0_w;
-                    z_hi = zw - z0_w + layer_overlap;
-                    h_s  = z_hi - z_lo;
-                    if (zw > 2.85 + 1e-4)
-                        translate([0, 0, z_lo])
+                // 3a2. Lower neck ramp below cover bezel (z_world = 4.50..5.16, margin ramps +0.35 -> -0.11 at 35.8 deg, depth=9.50 applied ONCE outside!)
+                intersection() {
+                    union() {
+                        for (i = [0 : 8]) {
+                            zw = 5.16 - i * step_b;
+                            zw_bot = max(4.50, zw - step_b);
+                            dr = max(0.0, 0.82 * (6.78 - zw));
+                            m_val = max(-0.65, 0.35 - 0.72 * (5.16 - zw));
+                            z_lo = zw_bot - z0_w;
+                            z_hi = zw - z0_w + layer_overlap;
+                            if (zw > 4.50 + 1e-4)
+                                translate([0, 0, z_lo])
+                                    linear_extrude(height = z_hi - z_lo)
+                                        intersection() {
+                                            tpu_keycover_top_2d_left(dr);
+                                            thumb_dip_plan_2d_left(margin = m_val, depth = 14.0);
+                                        }
+                        }
+                    }
+                    translate([0, 0, 4.50 - z0_w - 0.05])
+                        linear_extrude(height = (5.16 - 4.50) + 0.15)
                             intersection() {
-                                linear_extrude(height = h_s)
-                                    tpu_keycover_top_2d_left(dr);
-                                translate([0, 0, -0.02])
-                                    linear_extrude(height = h_s + 0.04)
-                                        thumb_dip_plan_2d_left(margin = m_val, depth = 14.0);
-                                translate([0, 0, -0.02])
-                                    linear_extrude(height = h_s + 0.04)
-                                        union() {
-                                            pcb_2d_left(expand = 0.75);
-                                            intersection() {
-                                                pcb_2d_left(expand = exp_g);
-                                                if (zw <= 3.80 + 1e-4)
-                                                    front_groove_active_plan_2d_left();
-                                                else
-                                                    translate([-53.20 + x_in, -2.0])
-                                                        square([42.32 - 2 * x_in, 14.0]);
+                                pcb_2d_left(expand = 0.890);
+                                thumb_dip_plan_2d_left(margin = -1.5, depth = 9.50);
+                            }
+                }
+                // 3b. Upper groove ramp (z_world = 3.78..4.50): flares outward at <= 39.35 deg (evaluated at zw -> 0 off-by-one step!) from exp=0.89 to exp=1.46
+                intersection() {
+                    union() {
+                        for (i = [0 : 8]) {
+                            zw = 4.50 - i * step_b;
+                            zw_bot = max(3.78, zw - step_b);
+                            dr = 0.82 * (6.78 - zw);
+                            m_val = max(-0.65, 0.35 - 0.72 * (5.16 - zw));
+                            exp_g = min(1.46, 0.89 + 0.82 * (4.50 - zw));
+                            end_trim = max(0.0, 1.46 - exp_g) * 1.15;
+                            z_lo = zw_bot - z0_w;
+                            z_hi = zw - z0_w + layer_overlap;
+                            if (zw > 3.78 + 1e-4)
+                                translate([0, 0, z_lo])
+                                    linear_extrude(height = z_hi - z_lo)
+                                        intersection() {
+                                            tpu_keycover_top_2d_left(dr);
+                                            thumb_dip_plan_2d_left(margin = m_val, depth = 14.0);
+                                            union() {
+                                                pcb_2d_left(expand = 0.890 - 0.001 * (i % 2));
+                                                intersection() {
+                                                    pcb_2d_left(expand = exp_g);
+                                                    front_groove_active_plan_2d_left(trim_end = end_trim);
+                                                }
                                             }
                                         }
+                        }
+                    }
+                    translate([0, 0, 3.78 - z0_w - 0.05])
+                        linear_extrude(height = (4.50 - 3.78) + 0.15)
+                            thumb_dip_plan_2d_left(margin = -1.5, depth = 9.50);
+                }
+                // 3c + 3d. Monolithic lock crest (3.15..3.78) + 38-deg inward insertion nose (2.75..3.15): single 0.888 backing wall (0 coplanar seams w/ 3b!)
+                intersection() {
+                    union() {
+                        translate([0, 0, 2.75 - z0_w])
+                            linear_extrude(height = (3.78 - 2.75) + layer_overlap)
+                                pcb_2d_left(expand = 0.888);
+                        translate([0, 0, 3.15 - z0_w])
+                            linear_extrude(height = (3.78 - 3.15) + layer_overlap)
+                                intersection() {
+                                    pcb_2d_left(expand = 1.46);
+                                    front_groove_active_plan_2d_left(trim_end = 0.0);
+                                }
+                        for (i = [0 : 4]) {
+                            zw = 3.15 - i * step_b;
+                            zw_bot = max(2.75, zw - step_b);
+                            exp_g = max(1.14, 1.46 - 0.80 * (3.15 - zw_bot));
+                            end_trim = max(0.0, 1.46 - exp_g) * 1.15;
+                            z_lo = zw_bot - z0_w;
+                            z_hi = zw - z0_w + layer_overlap;
+                            if (zw > 2.75 + 1e-4)
+                                translate([0, 0, z_lo])
+                                    linear_extrude(height = z_hi - z_lo)
+                                        intersection() {
+                                            pcb_2d_left(expand = exp_g);
+                                            front_groove_active_plan_2d_left(trim_end = end_trim);
+                                        }
+                        }
+                    }
+                    translate([0, 0, 2.75 - z0_w - 0.05])
+                        linear_extrude(height = (3.78 - 2.75) + 0.15)
+                            intersection() {
+                                tpu_keycover_top_2d_left(0.82 * (6.78 - 3.78));
+                                thumb_dip_plan_2d_left(margin = -0.65, depth = 9.50);
                             }
                 }
             }
-            // A. Unified full-height interior cavity for Section 2 & 3 (1 continuous prism -> 0 stacked vertical edge degenerates!)
+            // A. Unified full-height interior cavity for Section 2 & 3 (strictly preserves +0.215 mm clearance to ALL 31 16.25 mm caps!)
             translate([0, 0, -3.50])
                 linear_extrude(height = z_top + 3.55)
                     tpu_keycover_top_2d_left(-TPU_DOME_WALL);
-            // B. Unified hollow underside of the front thumb-dip retention skirt (z_world = 2.75..4.65)
+            // B. Monotonic 39.7-deg inner relief strictly >= 1.35 mm behind outer bead wall (keeps chunky >= 1.35 mm solid TPU bead
+            //    everywhere across t0..t4 with ZERO 90-deg internal steps, ZERO floating islands, and ZERO hollow 0.64 mm ribbon!)
+            //    Non-commensurate 0.083 mm Z-steps avoid coplanar Z seams with Section 3's 0.080 mm steps (0 degenerates!).
             intersection() {
                 union() {
                     for (i = [0 : 24]) {
-                        zw = 4.65 - i * step_b;
-                        zw_bot = max(2.75, zw - step_b);
-                        dr_in = max(0.0, 0.98 * (6.82 - zw_bot) - t_sk);
+                        zw = 4.65 - i * 0.083;
+                        zw_bot = max(2.65, zw - 0.083);
+                        dr_in = max(0.0, 0.83 * (6.78 - zw_bot) - 1.35);
                         z_lo = zw_bot - z0_w - cut_below;
                         z_hi = zw - z0_w + cut_above;
-                        if (zw > 2.75 + 1e-4)
+                        if (zw > 2.65 + 1e-4 && dr_in > 0.05)
                             translate([0, 0, z_lo])
                                 linear_extrude(height = z_hi - z_lo)
                                     tpu_keycover_top_2d_left(dr_in);
                     }
                 }
-                translate([0, 0, 2.60 - z0_w])
+                translate([0, 0, 2.55 - z0_w])
                     linear_extrude(height = 2.20)
-                        thumb_dip_plan_2d_left(margin = 0.25, depth = 18.0);
-                union() {
-                    translate([0, 0, 2.60 - z0_w])
-                        linear_extrude(height = 2.20)
-                            pcb_2d_left(expand = 0.75 - t_sk);
-                    intersection() {
-                        union() {
-                            for (j = [0 : 9]) {
-                                zw_g = 4.55 - j * step_b;
-                                zw_gb = max(3.80, zw_g - step_b);
-                                exp_g = min(1.26, 0.75 + 0.70 * (4.55 - zw_g));
-                                if (zw_g > 3.80 + 1e-4)
-                                    translate([0, 0, zw_gb - z0_w - cut_below])
-                                        linear_extrude(height = (zw_g - zw_gb) + cut_below + cut_above)
-                                            pcb_2d_left(expand = exp_g - t_sk);
-                            }
-                            translate([0, 0, 2.60 - z0_w])
-                                linear_extrude(height = 3.82 - 2.60 + cut_above)
-                                    pcb_2d_left(expand = 1.26 - t_sk);
-                        }
-                        translate([0, 0, 2.55 - z0_w])
-                            linear_extrude(height = 2.25)
-                                front_groove_active_plan_2d_left();
-                    }
-                }
+                        pcb_2d_left(expand = 0.02);
+                translate([0, 0, 2.55 - z0_w])
+                    linear_extrude(height = 2.20)
+                        thumb_dip_plan_2d_left(margin = 0.40, depth = 16.0);
             }
         }
 
